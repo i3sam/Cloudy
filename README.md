@@ -1,0 +1,88 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="Cloudy"></p>
+
+<h1 align="center">Cloudy</h1>
+
+<p align="center">Control your Mac with your voice. Free and open source.</p>
+
+Say what you want and Cloudy clicks, types, scrolls and draws for you, in any app. It is an open-source alternative to OpenAI Skydive.
+
+This is an early version, so expect rough edges.
+
+## What it does
+
+- **Hands-free.** Say "Hey Cloudy" and keep talking. No keys to hold.
+- **Instant everyday commands.** Tabs, scrolling, apps, volume and typing run on your Mac without waiting for an AI.
+- **Works by sight.** For bigger tasks it looks at the screen, so it isn't tied to one browser or app.
+- **Asks first.** It checks with you before sending a message or quitting an app. Answer by voice or with a click.
+- **Its own pointer.** Where an app allows it, Cloudy clicks without moving your cursor.
+- **Remembers.** Tell it something once and it keeps it in a file on your Mac.
+
+## Try saying
+
+- "Hey Cloudy, open YouTube"
+- "Go to tab three"
+- "Scroll down slowly"
+- "Set the volume to 40"
+- "Play the first video"
+
+## Pick your AI
+
+| Option | What you need |
+| --- | --- |
+| ChatGPT | Sign in with your ChatGPT account |
+| OpenAI, Anthropic, Gemini, OpenRouter | Your own API key, kept in the macOS Keychain |
+| Ollama | A local model that can see images |
+
+## Requirements
+
+- A Mac with Apple silicon
+- macOS 26 or later
+- To build it: Xcode with Swift 6.2 or later
+
+## Build it
+
+```sh
+git clone https://github.com/i3sam/Cloudy.git
+cd Cloudy
+./scripts/build-app.sh
+open build/Cloudy.app
+```
+
+To make the installer as well:
+
+```sh
+pip install dmgbuild
+./scripts/make-dmg.sh
+```
+
+Run the tests with `swift test`.
+
+### If macOS won't open the installed app
+
+Cloudy isn't signed with a paid Apple developer account. Open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**.
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| Microphone and Speech Recognition | To hear you. Speech is recognised on your Mac. |
+| Accessibility | To click, type and scroll. |
+| Screen Recording | To see the app you're asking about. |
+
+## Privacy
+
+Speech is turned into text on your Mac. When a task needs an AI, your request and a picture of the screen go to the AI you chose. With Ollama, they stay on your Mac.
+
+Signing in with ChatGPT uses OpenAI's open-source Codex engine, which Cloudy downloads the first time and checks before using.
+
+## Code
+
+- `Sources/Cloudy`: the app, including voice, screen, pointer, AI and windows
+- `Sources/CloudyCore`: understanding commands and memory, with no interface code
+- `Tests`: tests for `CloudyCore`
+
+## Licence
+
+[MIT](LICENSE) © 2026 Mohammed Essam. The Outfit font is under the [SIL Open Font License](Resources/Fonts/OFL.txt).
+
+Cloudy is an independent project and isn't affiliated with OpenAI.
