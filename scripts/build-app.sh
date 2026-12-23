@@ -9,6 +9,7 @@ APP="build/Cloudy.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Fonts"
 cp "$BIN" "$APP/Contents/MacOS/Cloudy"
+strip -S -x "$APP/Contents/MacOS/Cloudy" 2>/dev/null # no debug notes: smaller, and no folder names from the build Mac
 cp Resources/Fonts/Outfit.ttf Resources/Fonts/OFL.txt "$APP/Contents/Resources/Fonts/"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cat > "$APP/Contents/Info.plist" <<PLIST

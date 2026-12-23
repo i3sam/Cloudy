@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cloudy for Mac</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Cloudy is a free, open-source voice assistant for your Mac. Say what you want and it clicks, types, scrolls and draws for you, in any app.">
+<meta name="theme-color" content="#a9d8ff">
+<meta property="og:title" content="Cloudy. Say it, and your Mac does it.">
+<meta property="og:description" content="A free, open-source alternative to OpenAI Skydive.">
+<meta property="og:image" content="https://raw.githubusercontent.com/i3sam/Cloudy/main/site/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preload" href="outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="cloudy" viewBox="56 30 44 31">
+    <g fill="#fff"><circle cx="66" cy="49" r="8"/><circle cx="78" cy="43" r="10.5"/><circle cx="90" cy="48.5" r="7.5"/><rect x="58" y="46" width="40" height="13" rx="6.5"/></g>
+    <g fill="#ffb3c7"><circle cx="69.5" cy="53.5" r="1.6"/><circle cx="88" cy="53.5" r="1.6"/></g>
+    <g fill="#0e1b2a" class="eyes"><rect x="73.2" y="46" width="3.2" height="5" rx="1.6"/><rect x="81.2" y="46" width="3.2" height="5" rx="1.6"/></g>
+  </symbol>
+</defs></svg>
+
+<canvas id="flow" aria-hidden="true"></canvas>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav" id="nav">
+  <a class="logo" href="#top" aria-label="Cloudy, back to top"><svg class="mark" aria-hidden="true"><use href="#cloudy"/></svg>Cloudy</a>
+  <nav aria-label="Sections"><a href="#how">How it works</a><a href="#speed">Speed</a><a href="#compare">Compare</a><a href="#questions">Questions</a></nav>
+  <button id="sound" class="round" type="button" aria-pressed="true" aria-label="Sound effects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500Z"/><path class="waves" d="M15.500 9.200a4 4 0 0 1 0 5.600M18.200 6.500a8 8 0 0 1 0 11"/><path class="mute" d="m16 9.500 5 5m0-5-5 5"/></svg></button>
+  <a class="btn small" href="download/Cloudy.dmg" data-download>Download</a>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <img class="cl h1" data-drift="-.3,.1" src="cloud-b.webp" alt="" width="1150" height="354">
+  <img class="cl h2" data-drift=".32,.06" src="cloud-a.webp" alt="" width="1000" height="498">
+  <div class="words" id="words">
+    <h1>Say it, and your Mac does it.</h1>
+    <p>Cloudy is a free voice assistant that clicks, types, scrolls and draws for you, in any app. An open-source alternative to OpenAI Skydive.</p>
+    <a class="btn" href="download/Cloudy.dmg" data-download>Download for Mac</a>
+    <small>Free. macOS 26 or later, on Apple silicon.</small>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="mac" id="mac">
+      <video id="clip" src="clips/tabs.mp4" poster="clips/tabs.webp" width="1440" height="960" muted playsinline controls preload="metadata" aria-label="Recording of Cloudy following voice commands in a browser"></video>
+      <p class="heard" id="heard"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="line">“Hey Cloudy, go to tab two”</span></p>
+    </div>
+    <img class="cl s1" data-drift="-.75,-.1" src="cloud-a.webp" alt="" width="1000" height="498">
+    <img class="cl s2" data-drift=".75,-.16" src="cloud-b.webp" alt="" width="1150" height="354">
+    <div class="say">
+      <span id="saylabel">Watch it do something else</span>
+      <div class="chips" id="chips" role="group" aria-labelledby="saylabel"></div>
+      <small>Recorded in the real app and not sped up. The commands were fed in as text, so there’s no voice to hear.</small>
+    </div>
+  </div>
+</section>
+
+<section class="band talk">
+  <p class="fill" data-fill>No buttons to hold and no shortcuts to learn. Just talk. The pointer moves, the click lands, and you never touch the mouse.</p>
+</section>
+
+<section class="how-it" id="how">
+  <h2>It sees your whole screen, so it works in any app.</h2>
+  <div class="three">
+    <article class="g"><div class="pic"><img src="step-say.webp" alt="Cloudy’s bar at the top of the screen, saying Listening" width="800" height="560" loading="lazy"></div><h3>You say it</h3><p>Talk the way you normally would. It’s always listening until you pause it.</p></article>
+    <article class="g"><div class="pic"><img src="step-find.webp" alt="Cloudy’s pointer clicking Records in a list of links" width="800" height="560" loading="lazy"></div><h3>It finds it</h3><p>It looks at your screen, finds the right thing and clicks it for you.</p></article>
+    <article class="g"><div class="pic"><img src="step-done.webp" alt="A finished drawing, with a green tick and “Drew a smiling cloud and sun.”" width="800" height="560" loading="lazy"></div><h3>It’s done</h3><p>You get a short answer at the top of the screen. If something didn’t work, it tells you.</p></article>
+  </div>
+</section>
+
+<section class="band speed" id="speed">
+  <div class="head"><h2>These bars run in real time.</h2><p>Each one takes exactly as long as Cloudy took. Everyday commands skip the AI completely, so there’s nothing to wait for.</p></div>
+  <div class="race" id="race"></div>
+  <div class="foot"><button class="btn soft" id="again" type="button">Run it again</button><small>Single commands timed on our own Mac on 23 December 2026. AI times change with your connection.</small></div>
+</section>
+
+<section class="band feats">
+  <h2>Built to be left on all day.</h2>
+  <div class="bento">
+    <article class="f any"><h3>Any app, not just the browser</h3><p>Cloudy reads the menus of the app in front of you, so you can say any of them. In Illustrator that’s 1,379 commands.</p><div class="apps" aria-label="Apps it has been tested in"><span>Illustrator</span><span>Chrome</span><span>Finder</span><span>Discord</span><span>Reddit</span><span>Instagram</span><span>YouTube</span></div></article>
+    <article class="f safe"><h3>It asks before it sends</h3><p>Messages, posts, payments and deleting all wait for your yes. You can say that too.</p><img src="ask.webp" alt="Cloudy asking “Send this email to Dana?” with Cancel and Allow buttons, and “Say Allow or Cancel” underneath" width="800" height="344" loading="lazy"></article>
+    <article class="f voice"><h3>Your voice stays on your Mac</h3><p>Speech is turned into text on the Mac itself. When the AI needs to look, the screenshot goes only to the AI you picked.</p><div class="wave" id="wave" aria-hidden="true"></div></article>
+    <article class="f brain"><h3>Use the AI you already have</h3><p>Sign in with ChatGPT, paste your own key, or run a model on your Mac for free.</p><ul><li>ChatGPT</li><li>OpenAI</li><li>Anthropic</li><li>Gemini</li><li>OpenRouter</li><li>Ollama</li></ul></article>
+  </div>
+</section>
+
+<section class="band setup" id="setup">
+  <div class="head"><h2>Four short steps, then just talk.</h2><p>These are the real setup screens. Nothing to configure, and no key to paste if you have a ChatGPT account.</p></div>
+  <div class="shots">
+    <img src="setup-1.webp" alt="Welcome screen: Meet Cloudy" width="1080" height="810" loading="lazy">
+    <img src="setup-2.webp" alt="Four permission switches with Allow buttons" width="1080" height="810" loading="lazy">
+    <img src="setup-3.webp" alt="Choosing the AI: Sign in with ChatGPT, use an API key, or run on this Mac" width="1080" height="810" loading="lazy">
+    <img src="setup-4.webp" alt="All set, with three things to try saying" width="1080" height="810" loading="lazy">
+  </div>
+</section>
+
+<section class="duel-in" id="compare">
+  <img class="cl v1" data-drift="-.12,-.05" src="cloud-b.webp" alt="" width="1150" height="354" loading="lazy">
+  <img class="cl v2" data-drift=".14,-.09" src="cloud-a.webp" alt="" width="1000" height="498" loading="lazy">
+  <h2>Skydive needs a $100 plan. Cloudy is free.</h2>
+  <div class="vs" id="vs" role="group" aria-label="Compare Cloudy with"><i class="thumb" aria-hidden="true"></i><button type="button" aria-pressed="true">Skydive</button><button type="button" aria-pressed="false">Freefall</button><button type="button" aria-pressed="false">Opensky</button></div>
+  <div class="duel" id="duel" role="table" aria-label="Cloudy compared with another app"></div>
+  <p class="verdict" id="verdict" aria-live="polite"></p>
+  <small>Checked on 23 December 2026 on <a href="https://openai.com/index/meet-skydive">OpenAI’s Skydive page</a>, <a href="https://freefall.run/">freefall.run</a> and <a href="https://saadkamal.github.io/opensky/">Opensky’s page</a>. The $100 price is from Freefall’s comparison. Freefall also has a hands-free Live mode in preview. These apps change quickly.</small>
+</section>
+
+<section class="band ask-us" id="questions">
+  <h2>Good to know.</h2>
+  <div>
+    <details open><summary>Is it really free?</summary><p>Yes. Cloudy costs nothing. If you sign in with ChatGPT, the bigger tasks use your plan’s allowance. With your own key, you pay that provider. With Ollama, it’s free. Everyday commands never use the AI, so they keep working even when your plan runs out.</p></details>
+    <details><summary>Why does my Mac warn me when I open it?</summary><p>Apple charges $99 a year to remove that warning, and this is a free project. The first time, open System Settings, then Privacy &amp; Security, and press Open Anyway. You only do it once.</p></details>
+    <details><summary>What does it need permission for?</summary><p>Microphone and Speech Recognition, to hear you. Accessibility, to click and type. Screen Recording, to see what’s on screen. The app walks you through all four.</p></details>
+    <details><summary>How do I stop it?</summary><p>Press Esc twice and it stops right away. The bar at the top also has a pause button, for when you don’t want it to listen.</p></details>
+    <details><summary>Which Macs does it run on?</summary><p>Any Mac with Apple silicon on macOS 26 or later. There’s no Windows version.</p></details>
+  </div>
+</section>
+
+<section class="land" id="download">
+  <div class="sea" aria-hidden="true"></div>
+  <div class="words">
+    <button class="pal" id="pal" type="button" aria-label="Say hello to Cloudy"><img src="cloud-a.webp" alt="" width="1000" height="498"><svg viewBox="0 0 100 50" aria-hidden="true"><g class="blink" fill="#0e1b2a"><rect x="42" y="21" width="3.400" height="6.400" rx="1.700"/><rect x="53" y="21" width="3.400" height="6.400" rx="1.700"/></g><path d="M47.200 28.600q2 1.900 4 0" fill="none" stroke="#0e1b2a" stroke-width="1.100" stroke-linecap="round"/><g fill="#ff9db7" opacity=".6"><circle cx="38.600" cy="28.500" r="2"/><circle cx="60" cy="28.500" r="2"/></g></svg></button>
+    <h2>Give your mouse the day off.</h2>
+    <a class="btn" href="download/Cloudy.dmg" data-download>Download for Mac</a>
+    <ol class="how"><li>Open the download and drag the app to Applications.</li><li>Open it. If your Mac warns you, choose Open Anyway in Privacy &amp; Security.</li><li>Sign in with ChatGPT or add a key, then start talking.</li></ol>
+  </div>
+  <div class="deck" id="deck" aria-hidden="true">
+    <div class="giant" data-rise=".12">Cloudy</div>
+    <img class="cl d1" data-rise=".1" src="cloud-b.webp" alt="" width="1150" height="354" loading="lazy">
+    <img class="cl d2" data-rise=".16" src="cloud-a.webp" alt="" width="1000" height="498" loading="lazy">
+    <img class="cl d3" data-rise=".06" src="cloud-b.webp" alt="" width="1150" height="354" loading="lazy">
+    <img class="cl d4" data-rise=".03" src="cloud-a.webp" alt="" width="1000" height="498" loading="lazy">
+  </div>
+  <footer>
+    <a class="logo" href="#top"><svg class="mark" aria-hidden="true"><use href="#cloudy"/></svg>Cloudy</a>
+    <nav aria-label="Footer"><a href="#how">How it works</a><a href="#speed">Speed</a><a href="#compare">Compare</a><a href="#questions">Questions</a><a data-github hidden>Source on GitHub</a></nav>
+    <p>Free and open source, under the MIT licence. Not affiliated with OpenAI. Skydive is OpenAI’s product.</p>
+  </footer>
+</section>
+</main>
+<script src="lenis.min.js"></script>
+<script src="sound.js"></script>
+<script src="flow.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

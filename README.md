@@ -8,6 +8,8 @@ Say what you want and Cloudy clicks, types, scrolls and draws for you, in any ap
 
 This is an early version, so expect rough edges.
 
+<p align="center"><a href="https://github.com/i3sam/Cloudy/raw/main/site/download/Cloudy.dmg"><b>Download for Mac</b></a><br>Free. macOS 26 or later, on Apple silicon.</p>
+
 <p align="center"><img src="docs/draw.gif" width="880" alt="Cloudy drawing a smiling cloud on a whiteboard after being asked to"></p>
 
 ## See it work
@@ -64,6 +66,12 @@ These are recordings of the real app at normal speed. The commands were fed in a
 - macOS 26 or later
 - To build it: Xcode with Swift 6.2 or later
 
+## Install it
+
+1. [Download Cloudy](https://github.com/i3sam/Cloudy/raw/main/site/download/Cloudy.dmg), open it and drag the app to Applications.
+2. Open Cloudy. If macOS won't open it, see [the note below](#if-macos-wont-open-the-installed-app).
+3. Follow the four setup steps, then start talking.
+
 ## Build it
 
 ```sh
@@ -107,6 +115,7 @@ Signing in with ChatGPT uses OpenAI's open-source Codex engine, which Cloudy dow
 - `Sources/Cloudy`: the app, including voice, screen, pointer, AI and windows
 - `Sources/CloudyCore`: understanding commands and memory, with no interface code
 - `Tests`: tests for `CloudyCore`
+- `site`: the website, plain HTML, CSS and JavaScript with no build step
 
 ## Licence
 
