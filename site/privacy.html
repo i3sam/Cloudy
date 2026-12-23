@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Privacy · Cloudy</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="What Cloudy keeps on your Mac, what it sends, and to whom.">
+<meta name="theme-color" content="#a9d8ff">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="outfit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav"><a class="logo" href="./"><img class="mark" src="icon.svg" alt="" width="36" height="36" style="height:36px">Cloudy</a><a class="btn small" href="download/Cloudy.dmg">Download</a></header>
+<main class="legal">
+<h1>Privacy</h1>
+<p class="when">Last updated 23 December 2026</p>
+<div class="paper">
+<p class="short">Cloudy has no accounts, no ads and no tracking. We don’t run a server that receives your voice, your screen or your requests. What leaves your Mac goes straight to the AI you choose, and only when a task needs it.</p>
+<h2>What stays on your Mac</h2>
+<ul>
+<li><b>Your voice.</b> Speech is turned into text on the Mac itself. Cloudy doesn’t save recordings.</li>
+<li><b>Everyday commands.</b> Opening apps, switching tabs, scrolling and volume run without any AI.</li>
+<li><b>What it remembers.</b> Facts you ask it to keep, shortcuts it has learned, and your last 200 tasks: what you asked, how it went, and the app, window or web address you were in.</li>
+<li><b>A log for fixing problems.</b> It includes the words of commands Cloudy heard and the steps it took. Other talk in the room is noted only as a number of words.</li>
+<li><b>Your AI keys,</b> kept in the macOS Keychain.</li>
+</ul>
+<p>To erase the memory and the log, open Settings, then Memory, and choose Forget everything.</p>
+<h2>What is sent, and to whom</h2>
+<ul>
+<li><b>The AI you choose.</b> For a task that needs AI, Cloudy sends your request, a picture of the screen you’re working on, the names of the controls and windows on it, a few recent requests, and related facts it remembers. If you’ve just copied text, or you ask about it, that text can be included too. It goes to ChatGPT, OpenAI, Anthropic, Google or OpenRouter, under your own account and their privacy terms.</li>
+<li><b>Nobody, with a local model.</b> With Ollama, all of that stays on your Mac.</li>
+<li><b>Weather.</b> If you ask for the weather, a city name goes to Open-Meteo. If you don’t name a city, it’s the one in your Mac’s time zone.</li>
+<li><b>Downloads.</b> Signing in with ChatGPT downloads OpenAI’s Codex engine from the npm registry. Setting up a local model downloads it from Ollama.</li>
+<li><b>Places you ask for.</b> Websites and searches open in your browser, as if you’d typed them.</li>
+</ul>
+<p>Your screen can show private things, including other people’s messages. Close or hide anything you don’t want an online AI to see, or use a local model.</p>
+<h2>Permissions</h2>
+<p>Microphone and Speech Recognition let Cloudy hear you. Accessibility lets it click and type. Screen Recording lets it see the screen. You can turn off any of them in System Settings, and the pause button stops it listening.</p>
+<h2>This website</h2>
+<p>There are no cookies and no analytics. Your browser remembers only whether you turned the sounds off. Like any website, the companies that host this page and the download can see basic request details, such as your IP address and browser.</p>
+<h2>Children</h2>
+<p>Cloudy isn’t aimed at children, and the AI services it connects to have their own age limits.</p>
+<h2>Changes and questions</h2>
+<p>If this page changes, the date at the top changes too, and earlier versions stay public on GitHub. To ask something, <a href="https://github.com/i3sam/Cloudy/issues">open an issue on GitHub</a>. Issues are public, so leave out anything private.</p>
+</div>
+<p class="legal-foot"><a href="./">Back to Cloudy</a><a href="terms.html">Terms</a><a href="https://github.com/i3sam/Cloudy">Source on GitHub</a></p>
+</main>
+</body>
+</html>

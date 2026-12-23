@@ -19,7 +19,7 @@ $$('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => {
   const to = $(a.getAttribute("href"));
   if (!to || a.className === "skip") return;
   e.preventDefault();
-  play("open");
+  play("go");
   const y = a.getAttribute("href") === "#top" ? 0 : to.getBoundingClientRect().top + scrollY - 20;
   lenis ? lenis.scrollTo(y, { duration: 1.5 }) : scrollTo({ top: y });
 }));
@@ -29,9 +29,8 @@ const sound = $("#sound");
 const paintSound = () => sound.setAttribute("aria-pressed", String(!!window.Sound?.on));
 sound.addEventListener("click", () => { window.Sound?.set(!window.Sound.on); paintSound(); });
 paintSound();
-if (matchMedia("(pointer: fine)").matches) $$("a, button, summary, .apps span, .brain li").forEach((el) => el.addEventListener("pointerenter", () => play("tick")));
-$$("[data-download]").forEach((a) => a.addEventListener("click", () => play("done")));
-$$("summary").forEach((s) => s.addEventListener("click", () => play("tap")));
+$$("[data-download]").forEach((a) => a.addEventListener("click", () => play("download")));
+$$("summary").forEach((s) => s.addEventListener("click", () => play(s.parentNode.open ? "close" : "open")));
 
 // ---- Real recordings. Each cue is [seconds, what was said] or [seconds] for "it's done".
 const clip = $("#clip"), mac = $("#mac"), chips = $("#chips"), heard = $("#heard"), line = $("#line");
@@ -72,8 +71,7 @@ tabsFor.forEach((b, i) => b.addEventListener("click", () => { touched = true; pl
 new IntersectionObserver(([e]) => { inView = e.isIntersecting; inView ? roll() : clip.pause(); }, { threshold: .3 }).observe(mac);
 document.addEventListener("visibilitychange", () => document.hidden ? clip.pause() : roll());
 
-// ---- The three steps chime as you point at them
-if (matchMedia("(pointer: fine)").matches) $$(".g").forEach((el, i) => el.addEventListener("pointerenter", () => play(["hear", "click", "done"][i])));
+if (matchMedia("(pointer: fine)").matches) for (const group of [".nav nav a", "#chips button", ".row li", ".apps span", ".brain li", "footer nav a", ".btn", ".logo"]) $$(group).forEach((el, i) => el.addEventListener("pointerenter", () => play("hover", { i }))); // run along them and it strums
 
 // ---- Real-time bars
 const lanes = [["“Fit artboard” in Illustrator", .2, "#9fd3ff"], ["“Click explore” on Reddit", .2, "#9fd3ff"], ["“Shop” in Discord", .7, "#9fd3ff"], ["“Turn the volume up”", 1.2, "#9fd3ff"], ["A button the AI has to find by sight", 2.3, "#5cb6ff"]];
@@ -89,59 +87,48 @@ function runRace() {
     lanes.forEach(([, d], i) => {
       const p = clamp(s / d);
       els[i].style.setProperty("--p", p); els[i].lastChild.textContent = `${Math.min(s, d).toFixed(1)} s`;
-      if (p === 1 && !rung.has(i)) { rung.add(i); play("bloop", { i }); }
+      if (p === 1 && !rung.has(i)) { rung.add(i); play("bar", { i }); }
     });
     if (rung.size < lanes.length) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
-$("#again").addEventListener("click", runRace);
+$("#again").addEventListener("click", () => { play("tap"); runRace(); });
 const watchRace = new IntersectionObserver(([e]) => { if (e.isIntersecting) { runRace(); watchRace.disconnect(); } }, { threshold: .6 });
 watchRace.observe(race);
 
 // ---- Head to head. Each answer is [text, "yes" | "mid" | "no"]; the first one is ours.
-const rivals = ["OpenAI Skydive", "Freefall", "Opensky"];
-const costs = [["$100", "a month or more, inside ChatGPT Pro"], ["$0", "free, with the AI you already have"], ["$0", "free, with the AI you already have"]];
-const verdicts = ["Same idea, without paying $1,200 a year or counting your hours.", "Both are free. With Cloudy there’s no key to hold, you just start talking.", "Both are free. Opensky also runs on Windows and Linux. Cloudy is made only for the Mac."];
 const rows = [
-  ["Everyday commands", ["No limit", "yes"], ["5 to 25 hours a week", "no"], ["Your AI’s limit", "mid"], ["Your AI’s limit", "mid"]],
-  ["To start talking", ["Just talk", "yes"], ["Open it first", "mid"], ["Hold two keys", "mid"], ["Start a live chat", "mid"]],
-  ["AI you can use", ["ChatGPT, Anthropic, Gemini, local", "yes"], ["OpenAI only", "no"], ["ChatGPT, Anthropic, Gemini, local", "yes"], ["ChatGPT, Gemini, local", "yes"]],
-  ["Code", ["Open", "yes"], ["Closed", "no"], ["Open", "yes"], ["Open", "yes"]],
-  ["Europe and the UK", ["Yes", "yes"], ["Not on Pro", "no"], ["Yes", "yes"], ["Yes", "yes"]],
-  ["Works on", ["Mac", "mid"], ["Mac and Windows", "yes"], ["Mac", "mid"], ["Mac, Windows, Linux", "yes"]],
+  ["Everyday commands", ["No limit", "yes"], ["5 to 25 hours a week", "no"]],
+  ["To start talking", ["Just talk", "yes"], ["Open it or press a shortcut", "mid"]],
+  ["AI you can use", ["ChatGPT, Anthropic, Gemini, local", "yes"], ["OpenAI only", "no"]],
+  ["Asks before it sends", ["Yes", "yes"], ["Yes", "yes"]],
+  ["Code", ["Open", "yes"], ["Closed", "no"]],
+  ["Europe and the UK", ["Yes", "yes"], ["Not on Pro", "no"]],
+  ["Works on", ["Mac", "mid"], ["Mac and Windows", "yes"]],
 ];
 const icon = (k) => `<i class="tick ${k}" aria-hidden="true"><svg viewBox="0 0 20 20"><path pathLength="1" d="${k === "yes" ? "M4 10.5 8.200 14.500 16 6" : k === "no" ? "M5 5 15 15M15 5 5 15" : "M5 10H15"}"/></svg></i>`;
-const answer2 = ([t, k]) => `${icon(k)}<span>${t}</span>`;
-const duel = $("#duel"), vs = $("#vs"), verdict = $("#verdict");
+const cell = ([t, k]) => `${icon(k)}<span>${t}</span>`;
+const duel = $("#duel");
 duel.innerHTML = `<div class="side us" role="presentation"></div><div class="side them" role="presentation"></div>
-  <div role="row" class="top" style="--n:1"><div class="a" role="columnheader"><span class="face"><img src="cloud-a.webp" alt="" width="1000" height="498">${$("#pal svg").outerHTML}</span>Cloudy</div><div class="m" role="cell"></div><div class="b" role="columnheader"></div></div>
-  <div role="row" class="cost" style="--n:2"><div class="a" role="cell"><strong>$0</strong><span>free, with the AI you already have</span></div><div class="m" role="rowheader">Price</div><div class="b" role="cell"></div></div>
-  ${rows.map(([h, us], i) => `<div role="row" style="--n:${i + 3}"><div class="a" role="cell">${answer2(us)}</div><div class="m" role="rowheader">${h}</div><div class="b" role="cell"></div></div>`).join("")}`;
-const theirs = $$(".b", duel);
-theirs.forEach((el, i) => el.style.setProperty("--r", i));
-const fillRival = (i) => {
-  theirs[0].innerHTML = `<span>${rivals[i]}</span>`;
-  theirs[1].innerHTML = `<strong>${costs[i][0]}</strong><span>${costs[i][1]}</span>`;
-  rows.forEach((r, n) => { theirs[n + 2].innerHTML = answer2(r[i + 2]); });
-  verdict.textContent = verdicts[i];
-};
-fillRival(0);
-let swapping = 0;
-$$("button", vs).forEach((b, i) => b.addEventListener("click", () => {
-  $$("button", vs).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  vs.style.setProperty("--at", i); play("open"); clearTimeout(swapping); duel.classList.add("swap");
-  swapping = setTimeout(() => { fillRival(i); duel.offsetWidth; duel.classList.remove("swap"); rows.forEach((_, n) => setTimeout(() => play("level", { i: n * 2 }), 120 + n * 60)); }, still ? 0 : 330);
-}));
+  <div role="row" class="top" style="--n:1"><div class="a" role="columnheader"><span class="face"><img src="cloud-a.webp" alt="" width="1000" height="498">${$("#pal svg").outerHTML}</span>Cloudy</div><div class="m" role="cell"></div><div class="b" role="columnheader"><span>OpenAI Skydive</span></div></div>
+  <div role="row" class="cost" style="--n:2"><div class="a" role="cell"><strong>$0</strong><span>free, with the AI you already have</span></div><div class="m" role="rowheader">Price</div><div class="b" role="cell"><strong>$100</strong><span>a month or more, inside ChatGPT Pro</span></div></div>
+  ${rows.map(([h, us, them], i) => `<div role="row" class="line" style="--n:${i + 3}"><div class="a" role="cell">${cell(us)}</div><div class="m" role="rowheader">${h}</div><div class="b" role="cell">${cell(them)}</div></div>`).join("")}`;
+// Each line ticks itself off as it comes into view.
+if (!still) {
+  duel.classList.add("wait");
+  $$(".line", duel).forEach((r, i) => new IntersectionObserver(([e], me) => { if (e.isIntersecting) { r.classList.add("on"); play("check", { i }); me.disconnect(); } }, { rootMargin: "0px 0px -18% 0px" }).observe(r.firstChild));
+}
 
 // ---- Headings rise word by word, cards rise as you reach them
 const split = (el, make) => { const t = el.textContent.trim(); el.innerHTML = `<span style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden">${t}</span><span aria-hidden="true">${t.split(/\s+/).map(make).join(" ")}</span>`; };
 const fill = $("[data-fill]");
 if (!still) {
   $$("h1, h2").forEach((h) => { split(h, (w, i) => `<span class="w" style="--i:${i}"><span>${w}</span></span>`); h.classList.add("up"); });
-  $$(".head p, .lane, .f, .g, .shots img, .vs, .duel, .verdict, details, .how li, .land .btn").forEach((el) => { el.classList.add("rise"); el.style.setProperty("--i", [...el.parentNode.children].indexOf(el) % 5); });
+  $$(".head p, .lane, .f, .duel, .verdict, details, .how li, .land .btn").forEach((el) => { el.classList.add("rise"); el.style.setProperty("--i", [...el.parentNode.children].indexOf(el) % 5); });
   split(fill, (w) => `<span class="q">${w}</span>`);
-  const seen = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); } }), { threshold: .12 });
+  const titles = $$("h2");
+  const seen = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); if (e.target.tagName === "H2") play("heading", { i: titles.indexOf(e.target) }); } }), { threshold: .12 });
   const start = () => $$(".up, .rise").forEach((el) => seen.observe(el));
   Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 900))]).then(start);
 }
@@ -155,13 +142,16 @@ if (!still) setInterval(() => { if (!document.hidden) { const t = performance.no
 
 // ---- Cloudy says hello
 let pats = 0;
-$("#pal").addEventListener("click", (e) => { play("bloop", { i: pats++ }); e.currentTarget.querySelectorAll("img, svg").forEach((el) => el.animate?.([{ transform: "none" }, { transform: "translateY(-34px) scale(1.06,.96)" }, { transform: "scale(1.12,.86)" }, { transform: "none" }], { duration: 620, easing: "ease-out" })); });
+$("#pal").addEventListener("click", (e) => { play("pal", { i: pats++ }); e.currentTarget.querySelectorAll("img, svg").forEach((el) => el.animate?.([{ transform: "none" }, { transform: "translateY(-34px) scale(1.06,.96)" }, { transform: "scale(1.12,.86)" }, { transform: "none" }], { duration: 620, easing: "ease-out" })); });
 
 // ---- Everything tied to the scroll position
 const drift = $$("[data-drift]").map((el) => ({ el, k: el.dataset.drift.split(",").map(Number), box: el.closest("section") }));
 
 const heroWords = $("#words"), hero = $("#top"), deck = $("#deck"), risers = $$("[data-rise]"), root = document.documentElement;
-let queued = false, lastY = scrollY, moved = 0, lastTick = 0, ticks = 0;
+const how = $("#how"), track = $(".track"), steps = $$(".g"), slides = $$("[data-slide]"), sheets = $$(".sheet"), gate = $("#compare"), leaves = $$("[data-part]"), duelTop = $(".duel .cost"), wide = matchMedia("(min-width: 901px) and (min-height: 620px)");
+const ease = (t) => t * t * (3 - 2 * t);
+let queued = false, lastY = scrollY, lastT = 0, step = -1, lit = -1, sheet = -1;
+const pin = () => { how.classList.toggle("pinned", !still && wide.matches); steps.forEach((g) => { g.firstChild.style.cssText = ""; }); ask(); };
 function frame() {
   queued = false;
   if (still) return;
@@ -178,19 +168,65 @@ function frame() {
     const d = box === hero ? y : h - r.bottom;
     el.style.transform = `translate3d(${(d * k[0]).toFixed(1)}px,${(d * k[1]).toFixed(1)}px,0)`;
   }
+  // The three steps stay put while each picture swings up over the last one.
+  if (how.classList.contains("pinned")) {
+    const r = track.getBoundingClientRect();
+    if (r.top < h && r.bottom > 0) {
+      const at = clamp(-r.top / (r.height - h)) * 2.6 - .1;
+      steps.forEach((g, i) => {
+        const come = i ? ease(clamp((at - i + .85) / .7)) : 1, gone = ease(clamp((at - i - .15) / .7));
+        g.firstChild.style.transform = `translate3d(0,${((1 - come) * 118 - gone * 7).toFixed(2)}%,0) rotateX(${(-(1 - come) * 38 + gone * 5).toFixed(2)}deg) scale(${(1 - gone * .09).toFixed(3)})`;
+        g.firstChild.style.filter = gone ? `brightness(${(1 - gone * .12).toFixed(3)})` : "";
+      });
+      const now = clamp(Math.round(at), 0, 2);
+      if (now !== step) { steps.forEach((g, i) => g.classList.toggle("now", i === now)); if (step >= 0) play("step", { i: now }); step = now; }
+    }
+  }
+  // Two lines of things to say, sliding against each other.
+  for (const el of slides) {
+    const r = el.parentNode.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > h) continue;
+    const p = clamp((h - r.top) / (h + r.height)), room = Math.max(0, el.scrollWidth - innerWidth), dir = +el.dataset.slide;
+    el.style.transform = `translate3d(${(-room * (dir < 0 ? p : 1 - p)).toFixed(1)}px,0,0)`;
+  }
+  // Setup screens pile up like cards; the ones underneath shrink back.
+  let top = -1;
+  sheets.forEach((el, i) => {
+    const next = sheets[i + 1], stick = parseFloat(getComputedStyle(el).top) || 0;
+    if (el.getBoundingClientRect().top <= stick + 2) top = i;
+    if (!next) return;
+    const k = clamp(1 - (next.getBoundingClientRect().top - stick) / el.offsetHeight);
+    el.firstChild.style.transform = `scale(${(1 - k * .07).toFixed(4)})`; el.firstChild.style.filter = k ? `brightness(${(1 - k * .08).toFixed(3)})` : "";
+  });
+  if (top !== sheet) { if (top > sheet) play("page", { i: top }); sheet = top; }
+  // Clouds close over the comparison, then part as you arrive.
+  const c = gate.getBoundingClientRect();
+  if (c.top < h && c.bottom > 0) {
+    const k = ease(clamp((h * .92 - c.top) / (h * .8)));
+    leaves.forEach((el) => { el.style.transform = `translate3d(${(+el.dataset.part * k * 74).toFixed(1)}vw,${(-k * 9).toFixed(1)}vh,0) scale(${(1 + k * .55).toFixed(3)})`; el.style.opacity = (1 - clamp((k - .72) / .28)).toFixed(3); });
+    const q = duelTop.firstElementChild.getBoundingClientRect(), z = clamp((h - q.top) / (h * .55));
+    duelTop.style.setProperty("--z", (.62 + .38 * ease(z)).toFixed(3));
+  }
   // The big name sinks and the clouds rise in front of it, each at its own speed.
   const r = deck.getBoundingClientRect();
   if (r.top < h + 300) { const left = Math.max(0, root.scrollHeight - h - y); risers.forEach((el) => { el.style.transform = `translate3d(0,${(Math.min(left, 900) * el.dataset.rise).toFixed(1)}px,0)`; }); }
+  // The sentence fills in, and every word plays its note. Scroll back and the tune runs backwards.
   const f = fill.getBoundingClientRect();
-  if (f.top < h && f.bottom > 0) { const p = clamp((h * .86 - f.top) / (h * .5 + f.height * .5)) * (words.length + 3); words.forEach((w, i) => w.style.setProperty("--o", clamp((p - i) / 3).toFixed(2))); }
-  const now = performance.now(), dy = Math.abs(y - lastY);
-  moved += dy; lastY = y;
-  if (moved >= 150 && now - lastTick > 70) { play("scroll", { v: dy, n: ticks++ % 5 }); moved = 0; lastTick = now; }
+  if (f.top < h && f.bottom > 0) {
+    const p = clamp((h * .86 - f.top) / (h * .5 + f.height * .5)) * (words.length + 3); words.forEach((w, i) => w.style.setProperty("--o", clamp((p - i) / 3).toFixed(2)));
+    const n = Math.min(words.length - 1, Math.floor(p) - 1); if (n !== lit) { if (n >= 0) play("word", { i: n }); lit = n; }
+  }
+  const t = performance.now(), dt = Math.max(8, t - lastT);
+  if (dt < 200) window.Sound?.breeze(Math.abs(y - lastY) / dt * 1000);
+  lastY = y; lastT = t; clearTimeout(calm); calm = setTimeout(() => window.Sound?.breeze(0), 120);
 }
+let calm = 0;
 const ask = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
 addEventListener("scroll", ask, { passive: true });
 addEventListener("resize", ask);
 document.fonts?.ready.then(ask);
+wide.addEventListener("change", pin);
+pin();
 frame();
 
 // ---- Buttons lean towards the pointer

@@ -66,11 +66,17 @@
 
 <section class="how-it" id="how">
   <h2>It sees your whole screen, so it works in any app.</h2>
-  <div class="three">
-    <article class="g"><div class="pic"><img src="step-say.webp" alt="Cloudy’s bar at the top of the screen, saying Listening" width="800" height="560" loading="lazy"></div><h3>You say it</h3><p>Talk the way you normally would. It’s always listening until you pause it.</p></article>
-    <article class="g"><div class="pic"><img src="step-find.webp" alt="Cloudy’s pointer clicking Records in a list of links" width="800" height="560" loading="lazy"></div><h3>It finds it</h3><p>It looks at your screen, finds the right thing and clicks it for you.</p></article>
-    <article class="g"><div class="pic"><img src="step-done.webp" alt="A finished drawing, with a green tick and “Drew a smiling cloud and sun.”" width="800" height="560" loading="lazy"></div><h3>It’s done</h3><p>You get a short answer at the top of the screen. If something didn’t work, it tells you.</p></article>
-  </div>
+  <div class="track"><div class="three">
+    <article class="g"><div class="pic"><img src="step-say.webp" alt="Cloudy’s bar at the top of the screen, saying Listening" width="800" height="560" loading="lazy"></div><div class="t"><h3>You say it</h3><p>Talk the way you normally would. It’s always listening until you pause it.</p></div></article>
+    <article class="g"><div class="pic"><img src="step-find.webp" alt="Cloudy’s pointer clicking Records in a list of links" width="800" height="560" loading="lazy"></div><div class="t"><h3>It finds it</h3><p>It looks at your screen, finds the right thing and clicks it for you.</p></div></article>
+    <article class="g"><div class="pic"><img src="step-done.webp" alt="A finished drawing, with a green tick and “Drew a smiling cloud and sun.”" width="800" height="560" loading="lazy"></div><div class="t"><h3>It’s done</h3><p>You get a short answer at the top of the screen. If something didn’t work, it tells you.</p></div></article>
+  </div></div>
+</section>
+
+<section class="things" aria-labelledby="things">
+  <h2 id="things">A few things to say.</h2>
+  <ul class="row" data-slide="-1"><li>Open YouTube</li><li>Go to tab three</li><li>Scroll down slowly</li><li>Set the volume to 40</li><li>Take a screenshot</li><li>What’s the weather?</li></ul>
+  <ul class="row" data-slide="1"><li>Play the first video</li><li>Turn on dark mode</li><li>Draw a smiling cloud</li><li>Search for flights to Rome</li><li>Reply saying I’m on my way</li><li>Go back</li></ul>
 </section>
 
 <section class="band speed" id="speed">
@@ -91,32 +97,36 @@
 
 <section class="band setup" id="setup">
   <div class="head"><h2>Four short steps, then just talk.</h2><p>These are the real setup screens. Nothing to configure, and no key to paste if you have a ChatGPT account.</p></div>
-  <div class="shots">
-    <img src="setup-1.webp" alt="Welcome screen: Meet Cloudy" width="1080" height="810" loading="lazy">
-    <img src="setup-2.webp" alt="Four permission switches with Allow buttons" width="1080" height="810" loading="lazy">
-    <img src="setup-3.webp" alt="Choosing the AI: Sign in with ChatGPT, use an API key, or run on this Mac" width="1080" height="810" loading="lazy">
-    <img src="setup-4.webp" alt="All set, with three things to try saying" width="1080" height="810" loading="lazy">
+  <div class="shots" id="shots">
+    <div class="sheet" style="--s:1"><img src="setup-1.webp" alt="Welcome screen: Meet Cloudy" width="1080" height="810" loading="lazy"></div>
+    <div class="sheet" style="--s:2"><img src="setup-2.webp" alt="Four permission switches with Allow buttons" width="1080" height="810" loading="lazy"></div>
+    <div class="sheet" style="--s:3"><img src="setup-3.webp" alt="Choosing the AI: Sign in with ChatGPT, use an API key, or run on this Mac" width="1080" height="810" loading="lazy"></div>
+    <div class="sheet" style="--s:4"><img src="setup-4.webp" alt="All set, with three things to try saying" width="1080" height="810" loading="lazy"></div>
   </div>
 </section>
 
 <section class="duel-in" id="compare">
   <img class="cl v1" data-drift="-.12,-.05" src="cloud-b.webp" alt="" width="1150" height="354" loading="lazy">
   <img class="cl v2" data-drift=".14,-.09" src="cloud-a.webp" alt="" width="1000" height="498" loading="lazy">
-  <h2>Skydive needs a $100 plan. Cloudy is free.</h2>
-  <div class="vs" id="vs" role="group" aria-label="Compare Cloudy with"><i class="thumb" aria-hidden="true"></i><button type="button" aria-pressed="true">Skydive</button><button type="button" aria-pressed="false">Freefall</button><button type="button" aria-pressed="false">Opensky</button></div>
-  <div class="duel" id="duel" role="table" aria-label="Cloudy compared with another app"></div>
-  <p class="verdict" id="verdict" aria-live="polite"></p>
-  <small>Checked on 23 December 2026 on <a href="https://openai.com/index/meet-skydive">OpenAI’s Skydive page</a>, <a href="https://freefall.run/">freefall.run</a> and <a href="https://saadkamal.github.io/opensky/">Opensky’s page</a>. The $100 price is from Freefall’s comparison. Freefall also has a hands-free Live mode in preview. These apps change quickly.</small>
+  <div class="leaves" aria-hidden="true">
+    <img class="leaf l1" data-part="-1" src="cloud-a.webp" alt="" width="1000" height="498" loading="lazy">
+    <img class="leaf l2" data-part="1" src="cloud-b.webp" alt="" width="1150" height="354" loading="lazy">
+  </div>
+  <h2>Skydive starts at $100 a month. Cloudy is free.</h2>
+  <div class="duel" id="duel" role="table" aria-label="Cloudy compared with OpenAI Skydive"></div>
+  <p class="verdict">Same idea, without paying $1,200 a year or counting your hours.</p>
+  <small>Checked on 23 December 2026 on OpenAI’s <a href="https://openai.com/index/meet-skydive">Skydive page</a>, <a href="https://help.openai.com/articles/20001745">help page</a> and <a href="https://chatgpt.com/pricing">prices</a>. Hours are OpenAI’s own estimate if you spend a whole Pro allowance on Skydive. Business Premium seats include it too. Until 2 January 2027, ChatGPT Plus members outside Europe and the UK can try Skydive free for up to 60 minutes a week.</small>
 </section>
 
 <section class="band ask-us" id="questions">
   <h2>Good to know.</h2>
   <div>
-    <details open><summary>Is it really free?</summary><p>Yes. Cloudy costs nothing. If you sign in with ChatGPT, the bigger tasks use your plan’s allowance. With your own key, you pay that provider. With Ollama, it’s free. Everyday commands never use the AI, so they keep working even when your plan runs out.</p></details>
+    <details open><summary>Is it really free?</summary><p>Yes. Cloudy costs nothing. If you sign in with ChatGPT, the bigger tasks use your plan’s allowance. With your own key, you pay that provider. With a local model, it’s free. Everyday commands never use the AI, so they keep working even when your plan runs out.</p></details>
+    <details><summary>Can it run without the internet?</summary><p>Yes, with a local model through Ollama. Cloudy offers one to download, about 3 GB. It’s private and free, but slower than ChatGPT and best at simple requests like “open the article about parachutes”. Everyday commands work offline either way.</p></details>
     <details><summary>Why does my Mac warn me when I open it?</summary><p>Apple charges $99 a year to remove that warning, and this is a free project. The first time, open System Settings, then Privacy &amp; Security, and press Open Anyway. You only do it once.</p></details>
     <details><summary>What does it need permission for?</summary><p>Microphone and Speech Recognition, to hear you. Accessibility, to click and type. Screen Recording, to see what’s on screen. The app walks you through all four.</p></details>
     <details><summary>How do I stop it?</summary><p>Press Esc twice and it stops right away. The bar at the top also has a pause button, for when you don’t want it to listen.</p></details>
-    <details><summary>Which Macs does it run on?</summary><p>Any Mac with Apple silicon on macOS 26 or later. There’s no Windows version.</p></details>
+    <details><summary>Which Macs does it run on?</summary><p>Any Mac with Apple silicon on macOS 26 or later. There’s no Windows version yet.</p></details>
   </div>
 </section>
 
@@ -137,7 +147,7 @@
   </div>
   <footer>
     <a class="logo" href="#top"><svg class="mark" aria-hidden="true"><use href="#cloudy"/></svg>Cloudy</a>
-    <nav aria-label="Footer"><a href="#how">How it works</a><a href="#speed">Speed</a><a href="#compare">Compare</a><a href="#questions">Questions</a><a data-github hidden>Source on GitHub</a></nav>
+    <nav aria-label="Footer"><a href="#how">How it works</a><a href="#speed">Speed</a><a href="#compare">Compare</a><a href="#questions">Questions</a><a data-github hidden>Source on GitHub</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
     <p>Free and open source, under the MIT licence. Not affiliated with OpenAI. Skydive is OpenAI’s product.</p>
   </footer>
 </section>
