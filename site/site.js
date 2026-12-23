@@ -125,7 +125,7 @@ const split = (el, make) => { const t = el.textContent.trim(); el.innerHTML = `<
 const fill = $("[data-fill]");
 if (!still) {
   $$("h1, h2").forEach((h) => { split(h, (w, i) => `<span class="w" style="--i:${i}"><span>${w}</span></span>`); h.classList.add("up"); });
-  $$(".head p, .lane, .f, .duel, .verdict, details, .how li, .land .btn").forEach((el) => { el.classList.add("rise"); el.style.setProperty("--i", [...el.parentNode.children].indexOf(el) % 5); });
+  $$(".head p, .lane, .f, .duel, .shots img, .verdict, details, .how li, .land .btn").forEach((el) => { el.classList.add("rise"); el.style.setProperty("--i", [...el.parentNode.children].indexOf(el) % 5); });
   split(fill, (w) => `<span class="q">${w}</span>`);
   const titles = $$("h2");
   const seen = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); if (e.target.tagName === "H2") play("heading", { i: titles.indexOf(e.target) }); } }), { threshold: .12 });
@@ -133,6 +133,9 @@ if (!still) {
   Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 900))]).then(start);
 }
 const words = $$(".q", fill);
+
+// ---- Each step and each setup screen has its own sound as it arrives
+if (!still) for (const [sel, name] of [[".g .t", "step"], [".shots img", "page"]]) $$(sel).forEach((el, i) => new IntersectionObserver(([e], me) => { if (e.isIntersecting) { play(name, { i }); me.disconnect(); } }, { threshold: .4 }).observe(el));
 
 // ---- Your voice, as a wave
 const wave = $("#wave");
@@ -148,10 +151,18 @@ $("#pal").addEventListener("click", (e) => { play("pal", { i: pats++ }); e.curre
 const drift = $$("[data-drift]").map((el) => ({ el, k: el.dataset.drift.split(",").map(Number), box: el.closest("section") }));
 
 const heroWords = $("#words"), hero = $("#top"), deck = $("#deck"), risers = $$("[data-rise]"), root = document.documentElement;
-const how = $("#how"), track = $(".track"), steps = $$(".g"), slides = $$("[data-slide]"), sheets = $$(".sheet"), gate = $("#compare"), leaves = $$("[data-part]"), duelTop = $(".duel .cost"), wide = matchMedia("(min-width: 901px) and (min-height: 620px)");
+const trip = $("#trip"), trail = $(".trail g"), flies = $$(".fly"), steps = $$(".g"), slides = $$("[data-slide]"), gate = $("#compare"), leaves = $$("[data-part]"), duelTop = $(".duel .cost");
 const ease = (t) => t * t * (3 - 2 * t);
-let queued = false, lastY = scrollY, lastT = 0, step = -1, lit = -1, sheet = -1;
-const pin = () => { how.classList.toggle("pinned", !still && wide.matches); steps.forEach((g) => { g.firstChild.style.cssText = ""; }); ask(); };
+let queued = false, lastY = scrollY, lastT = 0, lit = -1;
+// A dotted trail runs from each step to the next, drawn from wherever the words land on this screen.
+let hops = [];
+const chart = () => {
+  if (still || !trail.parentNode.getClientRects().length) { hops = []; return; }
+  const o = trip.getBoundingClientRect(), at = steps.map((g) => { const t = g.lastElementChild.getBoundingClientRect(); return { x: t.left - o.left + Math.min(t.width, 330) / 2, top: t.top - o.top, end: t.bottom - o.top }; });
+  const lines = at.slice(1).map((b, i) => { const s = at[i], y1 = s.end + 44, y2 = b.top - 62, m = (y2 - y1) * .72; return `M${s.x} ${y1}C${s.x} ${y1 + m} ${b.x} ${y2 - m} ${b.x} ${y2}`; });
+  trail.innerHTML = lines.map((d, i) => `<mask id="hop${i}" maskUnits="userSpaceOnUse" x="-50" y="0" width="${o.width + 100}" height="${o.height}"><path pathLength="1" d="${d}"/></mask><path mask="url(#hop${i})" d="${d}"/>`).join("");
+  hops = lines.map((_, i) => { const path = trail.querySelectorAll(":scope > path")[i], y = (p) => path.getPointAtLength(p).y, len = path.getTotalLength(); return { path, len, y1: y(0), y2: y(len), cover: trail.querySelector(`#hop${i} path`) }; });
+};
 function frame() {
   queued = false;
   if (still) return;
@@ -168,19 +179,21 @@ function frame() {
     const d = box === hero ? y : h - r.bottom;
     el.style.transform = `translate3d(${(d * k[0]).toFixed(1)}px,${(d * k[1]).toFixed(1)}px,0)`;
   }
-  // The three steps stay put while each picture swings up over the last one.
-  if (how.classList.contains("pinned")) {
-    const r = track.getBoundingClientRect();
-    if (r.top < h && r.bottom > 0) {
-      const at = clamp(-r.top / (r.height - h)) * 2.6 - .1;
-      steps.forEach((g, i) => {
-        const come = i ? ease(clamp((at - i + .85) / .7)) : 1, gone = ease(clamp((at - i - .15) / .7));
-        g.firstChild.style.transform = `translate3d(0,${((1 - come) * 118 - gone * 7).toFixed(2)}%,0) rotateX(${(-(1 - come) * 38 + gone * 5).toFixed(2)}deg) scale(${(1 - gone * .09).toFixed(3)})`;
-        g.firstChild.style.filter = gone ? `brightness(${(1 - gone * .12).toFixed(3)})` : "";
-      });
-      const now = clamp(Math.round(at), 0, 2);
-      if (now !== step) { steps.forEach((g, i) => g.classList.toggle("now", i === now)); if (step >= 0) play("step", { i: now }); step = now; }
-    }
+  // Each picture floats up and settles as it passes, and Cloudy flies the trail to the next step.
+  const tr = trip.getBoundingClientRect();
+  if (tr.top < h && tr.bottom > 0) {
+    steps.forEach((g, i) => {
+      const b = g.getBoundingClientRect(); if (b.top > h + 200 || b.bottom < -200) return;
+      const come = 1 - (1 - clamp((h - b.top) / (h * .75))) ** 3, side = i % 2 ? 1 : -1;
+      g.firstElementChild.style.transform = `translate3d(${(side * (1 - come) * 70).toFixed(1)}px,${((1 - come) * 90).toFixed(1)}px,0) rotate(${(side * (1 - come) * 5).toFixed(2)}deg) scale(${(.92 + come * .08).toFixed(3)})`;
+    });
+    const go = hops.map(({ y1, y2 }) => clamp((h * .62 - tr.top - y1) / (y2 - y1)));
+    hops.forEach(({ path, len, cover }, i) => {
+      const p = ease(go[i]), q = path.getPointAtLength(p * len), a = path.getPointAtLength(Math.min(len, p * len + 2)), lean = clamp((a.x - q.x) / 2, -1, 1);
+      cover.style.strokeDashoffset = (1 - p).toFixed(4);
+      flies[i].style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0) rotate(${(lean * 12).toFixed(1)}deg)`;
+      flies[i].style.opacity = Math.min(clamp(go[i] * 9), 1 - clamp((go[i + 1] ?? 0) * 9)).toFixed(2);
+    });
   }
   // Two lines of things to say, sliding against each other.
   for (const el of slides) {
@@ -189,16 +202,6 @@ function frame() {
     const p = clamp((h - r.top) / (h + r.height)), room = Math.max(0, el.scrollWidth - innerWidth), dir = +el.dataset.slide;
     el.style.transform = `translate3d(${(-room * (dir < 0 ? p : 1 - p)).toFixed(1)}px,0,0)`;
   }
-  // Setup screens pile up like cards; the ones underneath shrink back.
-  let top = -1;
-  sheets.forEach((el, i) => {
-    const next = sheets[i + 1], stick = parseFloat(getComputedStyle(el).top) || 0;
-    if (el.getBoundingClientRect().top <= stick + 2) top = i;
-    if (!next) return;
-    const k = clamp(1 - (next.getBoundingClientRect().top - stick) / el.offsetHeight);
-    el.firstChild.style.transform = `scale(${(1 - k * .07).toFixed(4)})`; el.firstChild.style.filter = k ? `brightness(${(1 - k * .08).toFixed(3)})` : "";
-  });
-  if (top !== sheet) { if (top > sheet) play("page", { i: top }); sheet = top; }
   // Clouds close over the comparison, then part as you arrive.
   const c = gate.getBoundingClientRect();
   if (c.top < h && c.bottom > 0) {
@@ -223,10 +226,11 @@ function frame() {
 let calm = 0;
 const ask = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
 addEventListener("scroll", ask, { passive: true });
-addEventListener("resize", ask);
-document.fonts?.ready.then(ask);
-wide.addEventListener("change", pin);
-pin();
+const lay = () => { chart(); ask(); };
+addEventListener("resize", lay);
+addEventListener("load", lay);
+document.fonts?.ready.then(lay);
+chart();
 frame();
 
 // ---- Buttons lean towards the pointer
