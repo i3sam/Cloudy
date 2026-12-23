@@ -8,6 +8,24 @@ Say what you want and Cloudy clicks, types, scrolls and draws for you, in any ap
 
 This is an early version, so expect rough edges.
 
+<p align="center"><img src="docs/draw.gif" width="880" alt="Cloudy drawing a smiling cloud on a whiteboard after being asked to"></p>
+
+## See it work
+
+**Everyday commands run instantly, without an AI**
+
+<img src="docs/tabs.gif" width="880" alt="Cloudy switching browser tabs and scrolling">
+
+**It finds things for you**
+
+<img src="docs/ask.gif" width="880" alt="Cloudy opening the Records section of a page, then searching for the highest skydive">
+
+**It writes and edits, in any app**
+
+<img src="docs/write.gif" width="880" alt="Cloudy writing a thank you note in TextEdit, then making it bigger with a bold first line">
+
+These are recordings of the real app at normal speed. The commands were fed in as text for the recording, and the captions were added afterwards.
+
 ## What it does
 
 - **Hands-free.** Say "Hey Cloudy" and keep talking. No keys to hold.
@@ -16,6 +34,8 @@ This is an early version, so expect rough edges.
 - **Asks first.** It checks with you before sending a message or quitting an app. Answer by voice or with a click.
 - **Its own pointer.** Where an app allows it, Cloudy clicks without moving your cursor.
 - **Remembers.** Tell it something once and it keeps it in a file on your Mac.
+
+<p align="center"><img src="docs/asks-first.png" width="560" alt="Cloudy asking “Send this email to Dana?” with Cancel and Allow"></p>
 
 ## Try saying
 
@@ -32,6 +52,11 @@ This is an early version, so expect rough edges.
 | ChatGPT | Sign in with your ChatGPT account |
 | OpenAI, Anthropic, Gemini, OpenRouter | Your own API key, kept in the macOS Keychain |
 | Ollama | A local model that can see images |
+
+<p align="center">
+<img src="docs/choose-ai.png" width="49%" alt="Setup: sign in with ChatGPT, use an API key, or run on this Mac">
+<img src="docs/settings.png" width="49%" alt="Settings: choosing the AI and the model">
+</p>
 
 ## Requirements
 
@@ -68,6 +93,8 @@ Cloudy isn't signed with a paid Apple developer account. Open **System Settings 
 | Microphone and Speech Recognition | To hear you. Speech is recognised on your Mac. |
 | Accessibility | To click, type and scroll. |
 | Screen Recording | To see the app you're asking about. |
+
+<p align="center"><img src="docs/permissions.png" width="560" alt="Setup: the four permissions, each with an Allow button"></p>
 
 ## Privacy
 

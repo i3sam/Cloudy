@@ -111,6 +111,11 @@ final class NewCommandTests: XCTestCase {
         XCTAssertNil(p("open the"))
         XCTAssertNil(p("go to"))
         XCTAssertNil(p("search for"))
+        // More than a search: the AI does these.
+        XCTAssertNil(p("Look up cumulonimbus clouds and find out how tall they can get"))
+        XCTAssertNil(p("search lofi music on youtube and play the first video"))
+        XCTAssertEqual(p("search for rock and roll"), [.search("rock and roll")])
+        XCTAssertEqual(p("search for show and tell"), [.search("show and tell")])
         XCTAssertNil(p("open my"))
         XCTAssertEqual(p("turn dark mode on"), [.darkMode(true)])
         XCTAssertEqual(p("copy this"), [.copy])

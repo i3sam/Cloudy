@@ -7,6 +7,7 @@ public enum IntentParser {
     /// Parses a full utterance. Supports simple chains ("open a new tab and go to youtube").
     /// Returns nil when any part isn't an instant command (then the agent handles the whole thing).
     public static func parse(_ raw: String) -> [Intent]? {
+        if searchesThenActs(raw) { return nil }
         let text = clean(raw)
         guard !text.isEmpty else { return nil }
         if let one = parseOne(text, original: raw) { return [one] }
@@ -28,6 +29,11 @@ public enum IntentParser {
             out.append(i)
         }
         return merge(out)
+    }
+
+    /// "Look up clouds and find out how tall they get" is a task for the AI, not one long web search.
+    static func searchesThenActs(_ raw: String) -> Bool {
+        matches(clean(raw), #"^(?:search|look up|google)\b.+\b(?:and|then) (?:then )?(?:find|tell|open|click|read|compare|summari[sz]e|show|give|write|copy|play|pick|choose|save|check|see) \w+"#)
     }
 
     /// "new tab" followed by "go to X" is just "go to X" (it opens in a new tab already).

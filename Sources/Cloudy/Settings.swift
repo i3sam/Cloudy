@@ -14,7 +14,7 @@ final class SettingsWindow {
     static let pages: [(id: String, title: String, symbol: String, height: CGFloat)] = [
         ("general", "General", "gearshape", 440), ("brain", "Brain", "sparkles", 380), ("voice", "Voice", "waveform", 250),
         ("memory", "Memory", "brain.head.profile", 400), ("safety", "Safety", "hand.raised", 290),
-        ("access", "Access", "lock.shield", 330), ("about", "About", "cloud", 300),
+        ("access", "Access", "lock.shield", 385), ("about", "About", "cloud", 300),
     ]
 
     var isOpen: Bool { window?.isVisible ?? false }
@@ -34,6 +34,7 @@ final class SettingsWindow {
         for p in Self.pages {
             let host = NSHostingController(rootView: page(p.id).frame(width: 600, height: p.height))
             host.sizingOptions = [.preferredContentSize]
+            host.title = p.title // the window takes its title from the page
             let item = NSTabViewItem(viewController: host)
             item.label = p.title
             item.image = NSImage(systemSymbolName: p.symbol, accessibilityDescription: p.title)
