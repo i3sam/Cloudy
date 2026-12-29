@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var hotKey: EventHotKeyRef?
     var lastEsc = Date.distantPast
 
+    func applicationWillTerminate(_ note: Notification) { Updater.shared.installOnQuit() }
+
     func applicationDidFinishLaunching(_ note: Notification) {
         Theme.registerFonts()
         NSApp.setActivationPolicy(Self.showInDock ? .regular : .accessory)
@@ -30,10 +32,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = CommandLine.arguments.firstIndex(of: "--render-ui"), i + 1 < CommandLine.arguments.count {
             UIRenderer.run(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]), controller: controller, state: state); exit(0)
         }
+        // For offline checks: does ChatGPT connect, and with which model. Sends nothing.
+        if CommandLine.arguments.contains("--chatgpt-check") {
+            Task { @MainActor in
+                await controller.codex.prepare()
+                print("\(state.accountLabel.isEmpty ? "not signed in" : state.accountLabel), \(state.brainStatus), model \(controller.codex.picked?.id ?? "none"), fast \(state.hasFastAnswers)"); exit(0)
+            }
+            return
+        }
+        // For offline checks: reads Cloudy's own window from the background, which once crashed it. Must print 0 controls. Shows nothing in front.
+        if CommandLine.arguments.contains("--self-read") {
+            let w = NSWindow(contentRect: CGRect(origin: .zero, size: SettingsWindow.size), styleMask: [.titled], backing: .buffered, defer: false)
+            w.contentView = NSHostingView(rootView: SettingsWindow.preview("home", state: state, controller: controller))
+            w.orderBack(nil)
+            Task.detached(priority: .userInitiated) {
+                func walk(_ el: AXUIElement, _ depth: Int) -> Int {
+                    _ = AX.attr(el, kAXTitleAttribute) as String?; _ = AX.attr(el, kAXValueAttribute) as String?; _ = AX.frame(el); _ = AX.actions(el)
+                    return depth > 45 ? 1 : AX.children(el).reduce(1) { $0 + walk($1, depth + 1) }
+                }
+                let end = Date().addingTimeInterval(20)
+                var n = 0, rounds = 0
+                while rounds < 300, Date() < end { n += walk(AX.app(getpid()), 0) - 1; rounds += 1; try? await Task.sleep(for: .milliseconds(10)) }
+                print("self-read: \(rounds) rounds, \(n) controls"); exit(0)
+            }
+            return
+        }
+        // Reads what's open and what's playing, changes nothing, and writes numbers only (no titles).
+        if let i = CommandLine.arguments.firstIndex(of: "--around"), i + 1 < CommandLine.arguments.count {
+            let out = CommandLine.arguments[i + 1]
+            Task { @MainActor in
+                let t = Date(), tabs = Awareness.tabs(), ms = Date().timeIntervalSince(t) * 1000
+                let e = await Perception.snapshot(withImage: false).elements
+                let items = e.map { ($0.role, $0.label, Double($0.frame.midY)) }
+                let text = "trusted \(AX.trusted), apps \(Awareness.apps().count), tabs \(tabs.count) in \(Int(ms)) ms, named \(tabs.filter { !$0.info.title.isEmpty }.count), showing \(tabs.filter(\.info.showing).count), with sound \(tabs.filter(\.info.sound).count), playing: \(Awareness.playing()), controls \(e.count), if asked to play: \(Playback.move(play: true, items)), to pause: \(Playback.move(play: false, items))\n"
+                try? text.write(toFile: out, atomically: true, encoding: .utf8)
+                exit(0)
+            }
+            return
+        }
         // For offline checks: the exact instructions and tools the AI gets.
         if CommandLine.arguments.contains("--dump-ai") {
             let d = try? JSONSerialization.data(withJSONObject: ["prompt": AgentPrompt.base, "tools": Toolbox.definitions], options: [.prettyPrinted])
             FileHandle.standardOutput.write(d ?? Data()); exit(0)
+        }
+        // For offline checks: what this Mac can run, and one real answer from it. Touches nothing on screen.
+        if CommandLine.arguments.contains("--local-check") {
+            Task { @MainActor in
+                let m = LocalAI.machine
+                print("\(m.chip), \(m.memoryGB) GB, graphics \(m.gpuGB) GB, free now \(LocalAI.freeGB()) GB, kept free \(m.keptFreeGB) GB, best \(m.best?.id ?? "none")")
+                do {
+                    print("using", try await LocalAI.shared.model())
+                    for (prompt, small) in [(AgentPrompt.local, true), (AgentPrompt.base, false)] {
+                        let t = Date()
+                        let r = try await LocalAI.shared.ask([["role": "system", "content": prompt], ["role": "user", "content": "Screen now:\nFront app: Finder\n[1] button Documents\n[2] button Downloads\n\nTask: open the downloads folder"]], APIBrain.tools(local: small))
+                        print(small ? "short" : "full", String(format: "%.1fs", Date().timeIntervalSince(t)), ((r["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any]) ?? [:])
+                    }
+                } catch { print("failed:", error.localizedDescription) }
+                exit(0)
+            }
+            return
         }
         if CommandLine.arguments.contains("--scroll-test") { ScrollTest.run(controller: controller); return }
 
@@ -48,6 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registerHotKey()
         watchEscape()
         controller.start()
+        Updater.shared.start(state: state) { [weak self] in
+            guard let self else { return true }
+            return onboarding.isOpen || settings.isOpen || controller.isWorking
+        }
 
         // Dock icon only while a window is open; back to a quiet menu-bar app after.
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] _ in
@@ -80,7 +141,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { n in
             let pid = (n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.realPID
             Menus.learn(pid, after: 0.5)
+            MainActor.assumeIsolated { StepAside.saw(n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication) }
         }
+        StepAside.saw(NSWorkspace.shared.frontmostApplication)
         Menus.learn(after: 2)
         AX.limitWaiting()
         // Developer test hooks (off unless `defaults write com.i3sam.Cloudy debugHook -bool YES`):
@@ -92,6 +155,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.i3sam.cloudy.debug.say"), object: nil, queue: .main) { [weak self] n in
                 guard let text = n.object as? String else { return }
                 MainActor.assumeIsolated { self?.controller.handle(text, typed: false) }
+            }
+            // A picture of one settings page, of our own window only, without taking over the screen.
+            DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.i3sam.cloudy.debug.page"), object: nil, queue: .main) { [weak self] n in
+                guard let page = n.object as? String else { return }
+                Task { @MainActor in
+                    guard let w = self?.settings.showQuietly(page: page) else { return }
+                    try? await Task.sleep(for: .seconds(1))
+                    await DebugSnap.capture(window: CGWindowID(w.windowNumber), as: "page-\(page).png")
+                }
+            }
+            // "on" or "off": the same as the play and pause button.
+            DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.i3sam.cloudy.debug.listen"), object: nil, queue: .main) { [weak self] n in
+                let on = (n.object as? String) == "on"
+                MainActor.assumeIsolated { self?.controller.setListening(on) }
             }
             // Runs one tool without the AI: {"name": "...", "args": {...}}. Result goes to tool.json next to the log.
             DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.i3sam.cloudy.debug.tool"), object: nil, queue: .main) { [weak self] n in
@@ -148,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        if !UserDefaults.standard.bool(forKey: "onboarded") || !AX.trusted {
+        if !UserDefaults.standard.bool(forKey: "onboarded") || !AX.trusted || !Voice.authorized {
             onboarding.show()
         }
     }
@@ -184,6 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let m = NSMenu(title: "Cloudy")
         m.addItem(withTitle: "About Cloudy", action: #selector(AppDelegate.openSettingsAbout), keyEquivalent: "")
         m.addItem(.separator())
+        m.addItem(withTitle: "Check for Updates…", action: #selector(AppDelegate.checkForUpdates), keyEquivalent: "")
         m.addItem(withTitle: "Settings…", action: #selector(AppDelegate.openSettings), keyEquivalent: ",")
         m.addItem(withTitle: "Welcome Guide", action: #selector(AppDelegate.openOnboarding), keyEquivalent: "")
         m.addItem(.separator())
@@ -208,11 +286,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return main
     }
 
-    @objc func openSettingsAbout() { settings.show(page: "about") }
+    @objc func openSettingsAbout() { settings.show(page: "options") }
 
     /// Clicking Cloudy in Finder / Launchpad / the Dock while it runs.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !UserDefaults.standard.bool(forKey: "onboarded") || !AX.trusted { onboarding.show() } else { settings.show() }
+        if !UserDefaults.standard.bool(forKey: "onboarded") || !AX.trusted || !Voice.authorized { onboarding.show() } else { settings.show() }
         return true
     }
 
@@ -227,6 +305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(listen)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
         menu.addItem(withTitle: "Welcome Guide", action: #selector(openOnboarding), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Cloudy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -262,6 +341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func toggleListening() { controller.setListening(!state.listeningEnabled) }
     @objc func openSettings() { settings.show() }
     @objc func openOnboarding() { onboarding.show() }
+    @objc func checkForUpdates() { settings.show(page: "home"); Task { await Updater.shared.check(asked: true) } }
 
     // MARK: Hotkey ⌃Space
 
@@ -304,6 +384,15 @@ extension AppDelegate: NSMenuDelegate {
 import ScreenCaptureKit
 
 enum DebugSnap {
+    static func capture(window id: CGWindowID, as name: String) async {
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false),
+              let w = content.windows.first(where: { $0.windowID == id }) else { return }
+        let config = SCStreamConfiguration()
+        config.width = Int(w.frame.width * 2); config.height = Int(w.frame.height * 2); config.showsCursor = false; config.ignoreShadowsSingleWindow = true
+        guard let img = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w), configuration: config) else { return }
+        try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: Log.url.deletingLastPathComponent().appendingPathComponent(name))
+    }
+
     static func capture() async {
         guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
               let d = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first else { return }

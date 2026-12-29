@@ -7,9 +7,11 @@ public enum IntentParser {
     /// Parses a full utterance. Supports simple chains ("open a new tab and go to youtube").
     /// Returns nil when any part isn't an instant command (then the agent handles the whole thing).
     public static func parse(_ raw: String) -> [Intent]? {
+        if let video = VideoRequest.parse(raw) { return video }
         if searchesThenActs(raw) { return nil }
         let text = clean(raw)
         guard !text.isEmpty else { return nil }
+        if let there = tabInBrowser(text) { return there }
         if let one = parseOne(text, original: raw) { return [one] }
         if let last = lastSentence(raw) { return parse(last) }
 
@@ -26,9 +28,40 @@ public enum IntentParser {
         var out: [Intent] = []
         for p in parts {
             guard let i = parseOne(clean(p), original: p) else { return nil }
+            // "Open YouTube, then search for Honda Civic" means on YouTube, not on Google.
+            if case .search(let q) = i, let before = out.last, !namesTheWeb(p) {
+                switch before {
+                case .openURL(let site):
+                    if isGoogle(site) { break }
+                    // A site it can't search directly: the AI finds the search box.
+                    guard let there = searchURL(onSite: site, q) else { return nil }
+                    out.removeLast(); out.append(.openURL(there)); continue
+                case .openApp(let app), .switchTo(let app):
+                    if !browsers.contains(app.lowercased()) { return nil }
+                default: break
+                }
+            }
             out.append(i)
         }
-        return merge(out)
+        return out
+    }
+
+    /// "Open a new tab in Chrome" is a tab command for that browser, not a website called "a new tab".
+    static func tabInBrowser(_ t: String) -> [Intent]? {
+        guard let r = t.range(of: #" (in|on) (my |the )?(google chrome|chrome|safari|arc|firefox|brave|edge|browser)$"#, options: .regularExpression),
+              let tab = parseOne(String(t[..<r.lowerBound]), original: String(t[..<r.lowerBound])) else { return nil }
+        switch tab {
+        case .newTab, .closeTab, .reopenTab, .nextTab, .previousTab, .goToTab: break
+        default: return nil
+        }
+        let name = t[r].split(separator: " ").drop { ["in", "on", "my", "the", "google"].contains($0) }.joined(separator: " ")
+        return name == "browser" ? [tab] : [.openApp(name), tab]
+    }
+
+    /// "type a message wishing her happy new year" describes the words instead of giving them: the AI writes it.
+    /// "type hello world" still types exactly that.
+    static func describesText(_ t: String) -> Bool {
+        matches(t, #"^type (out |up )?(me |her |him |them |us )?(a|an|the|my|another|some) ([a-z-]+ ){0,3}(message|text|note|reply|response|answer|email|e-mail|letter|comment|post|tweet|caption|paragraph|sentence|summary|list|poem|story|invitation|apology|greeting|bio|description)s?( (to|for) [a-z' ]{1,40}?)? (wishing|saying|telling|asking|thanking|inviting|reminding|letting|congratulating|apologi[sz]ing|explaining|describing|introducing|about|that|which|to|for|of|with|and)\b.+"#)
     }
 
     /// "Look up clouds and find out how tall they get" is a task for the AI, not one long web search.
@@ -36,20 +69,21 @@ public enum IntentParser {
         matches(clean(raw), #"^(?:search|look up|google)\b.+\b(?:and|then) (?:then )?(?:find|tell|open|click|read|compare|summari[sz]e|show|give|write|copy|play|pick|choose|save|check|see) \w+"#)
     }
 
-    /// "new tab" followed by "go to X" is just "go to X" (it opens in a new tab already).
-    static func merge(_ intents: [Intent]) -> [Intent] {
-        var result: [Intent] = []
-        for i in intents {
-            if let last = result.last, last == .newTab {
-                switch i {
-                case .openURL, .search:
-                    result.removeLast()
-                default: break
+    /// The easy first steps of a longer request, done straight away, and what's left for the AI.
+    /// "Open a new tab, go to gmail and find the invoice from Dana" → new tab and Gmail now; the AI only finds the invoice.
+    public static func headStart(_ raw: String) -> (first: [Intent], rest: String)? {
+        let parts = TaskParts.split(raw)
+        guard parts.count > 1 else { return nil }
+        for k in (1..<parts.count).reversed() {
+            guard let i = parse(parts[..<k].joined(separator: " then ")), i.allSatisfy({ step in
+                switch step {
+                case .openApp, .openURL, .newTab, .newWindow, .goToTab, .nextTab, .previousTab, .search, .playVideo: return true
+                default: return false
                 }
-            }
-            result.append(i)
+            }) else { continue }
+            return (i, parts[k...].joined(separator: ", then "))
         }
-        return result
+        return nil
     }
 
     /// How long to wait after the user stops talking before acting.
@@ -62,7 +96,7 @@ public enum IntentParser {
         case .scroll(let r):
             let saidDirection = t.range(of: #"\b(up|down|top|bottom|end)\b"#, options: .regularExpression) != nil
             return saidDirection || r.amount == .edge ? 0.3 : 0.75
-        case .openApp, .openURL, .search, .reply, .typeText, .switchTo, .quitApp(.some), .find(.some), .setVolume, .changeVolume, .brightness, .info(.weather(.some)), .pressKeys:
+        case .openApp, .openURL, .search, .playVideo, .reply, .typeText, .switchTo, .quitApp(.some), .find(.some), .setVolume, .changeVolume, .brightness, .info(.weather(.some)), .pressKeys:
             return 0.6
         case .goToTab:
             return 0.4
@@ -167,6 +201,10 @@ public enum IntentParser {
         if let m = capture(t, #"^find ((?!me |us |a |an |some |out )\w+(?: \w+){0,2})$"#) { return .find(m) }
         if matches(t, #"^find( on (this|the) page)?$"#) { return .find(nil) }
 
+        // "search this site for…", "look up … here": the search box in front of you, not a web search. The AI finds it.
+        if matches(t, #"^(search|look|google|find)\b.*\b((this|the) (site|website|page|app|channel|chat|list|folder|document|inbox)|in here|on here)\b"#),
+           !matches(t, #"^find .+ on (this|the) page$"#), !matches(t, #"^find on (this|the) page$"#) { return nil }
+
         // Search
         if let q = capture(t, #"^(?:search|look up|google)(?: for)? (.+?) on youtube$"#) { return .openURL(siteSearch("youtube", q)) }
         if let q = capture(t, #"^(?:search|look up)(?: for)? (.+?) on (amazon|reddit|github|wikipedia)$"#),
@@ -212,7 +250,8 @@ public enum IntentParser {
         }
         if matches(t, #"^type (out )?.+"#),
            // "type X in the message box" names a field: the AI finds it rather than typing wherever the focus is.
-           !matches(t, #"\b(in|into|on) (the |this |that |my )?[a-z ]{0,20}\b(box|field|bar|input|area|form)$"#) {
+           !matches(t, #"\b(in|into|on) (the |this |that |my )?[a-z ]{0,20}\b(box|field|bar|input|area|form)$"#),
+           !describesText(t) {
             // Keep the user's original casing for typed text.
             if let typed = originalTail(original, afterWord: "type") { return .typeText(typed) }
         }
@@ -316,8 +355,33 @@ public enum IntentParser {
         return nil
     }
 
+    static let browsers: Set<String> = ["chrome", "google chrome", "safari", "arc", "firefox", "brave", "brave browser", "edge", "microsoft edge", "opera", "vivaldi", "browser", "my browser", "the browser"]
+
+    /// "google honda civic", "search the web for…": the person said where.
+    public static func namesTheWeb(_ t: String) -> Bool { matches(t.lowercased(), #"\b(google|the web|online|the internet)\b"#) }
+
+    private static func host(_ url: String) -> String {
+        (URL(string: url.contains("://") ? url : "https://" + url)?.host() ?? "").lowercased().replacingOccurrences(of: "www.", with: "")
+    }
+    private static func isGoogle(_ url: String) -> Bool { host(url).hasPrefix("google.") }
+
+    /// The address that searches the site at `url`, for the sites Cloudy knows how to search.
+    public static func searchURL(onSite url: String, _ q: String) -> String? {
+        let h = host(url)
+        let known = [("youtube", "youtube.com"), ("amazon", "amazon.com"), ("reddit", "reddit.com"), ("github", "github.com"), ("wikipedia", "wikipedia.org")]
+        guard let s = known.first(where: { h == $0.1 || h.hasSuffix("." + $0.1) })?.0 else { return nil }
+        return siteSearch(s, q)
+    }
+
+    /// "Searched YouTube" for an address made by `siteSearch`, so nobody has to read a long link.
+    public static func searchedSite(_ url: String) -> String? {
+        for (start, name) in [("https://www.youtube.com/results?", "YouTube"), ("https://www.amazon.com/s?", "Amazon"), ("https://www.reddit.com/search/", "Reddit"),
+                              ("https://github.com/search?", "GitHub"), ("https://en.wikipedia.org/w/index.php?search", "Wikipedia")] where url.hasPrefix(start) { return "Searched " + name }
+        return nil
+    }
+
     static func siteSearch(_ site: String, _ q: String) -> String {
-        let e = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? q
+        let e = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&+=#"))) ?? q
         switch site {
         case "youtube": return "https://www.youtube.com/results?search_query=\(e)"
         case "amazon": return "https://www.amazon.com/s?k=\(e)"

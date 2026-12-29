@@ -119,6 +119,29 @@ enum Browser {
     }
 }
 
+/// When Cloudy's own window is in front, a command is still meant for the app you were using.
+@MainActor
+enum StepAside {
+    private static var last: NSRunningApplication?
+
+    static func saw(_ app: NSRunningApplication?) {
+        if let app, app.processIdentifier != getpid(), app.activationPolicy == .regular { last = app }
+    }
+
+    static var needed: Bool { NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() }
+
+    /// Goes back to that app, and waits until it's really in front (at most a second).
+    static func go() async {
+        guard needed else { return }
+        let app = last.flatMap { $0.isTerminated ? nil : $0 } ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+        guard let app else { return }
+        NSApp.yieldActivation(to: app)
+        app.activate(from: .current)
+        for _ in 0..<40 where needed { try? await Task.sleep(for: .milliseconds(25)) }
+        Log.write("stepped aside for \(app.localizedName ?? "?")" + (needed ? ": didn't work" : ""))
+    }
+}
+
 enum SystemControl {
     @discardableResult
     static func appleScript(_ source: String) -> String? {

@@ -99,6 +99,7 @@ final class PermissionWatcher {
         if now != granted {
             let before = granted
             granted = now
+            Log.write("permissions: " + Permission.allCases.map { "\($0.rawValue) \(now[$0] == true ? "on" : "OFF")" }.joined(separator: ", "))
             if !before.isEmpty { onChange?() }
             for p in Permission.allCases where now[p] == true && before[p] == false { DragHelper.shared.hide(p) }
         }

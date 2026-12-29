@@ -2,7 +2,7 @@
 # Builds Cloudy.app (release), bundles fonts + icon, and ad-hoc signs it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-$(cat VERSION)}"
 swift build -c release --arch arm64 2>&1 | grep -E "error|warning: unre|Compiling|Build" | tail -5
 BIN="$(swift build -c release --arch arm64 --show-bin-path)/Cloudy"; [ -f "$BIN" ] || BIN=".build/out/Products/Release/Cloudy"
 APP="build/Cloudy.app"

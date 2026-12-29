@@ -90,6 +90,8 @@ struct OnboardingView: View {
                 // Resume where you left off (e.g. after Screen Recording's "Quit & Reopen").
                 step = min(3, UserDefaults.standard.integer(forKey: "onboardingStep"))
             }
+            // Already set up, but a switch is off: go straight to it.
+            else if !Permission.allGranted { step = 1 }
         }
         .onChange(of: step) { UserDefaults.standard.set(step, forKey: "onboardingStep") }
     }
@@ -177,7 +179,9 @@ struct OnboardingView: View {
             HStack(spacing: 10) {
                 Button { openSettings(); } label: { Label("Use an API key", systemImage: "key") }.buttonStyle(SoftButtonStyle(height: 48))
                 Button {
-                    UserDefaults.standard.set(Provider.ollama.rawValue, forKey: "provider"); step = 3
+                    UserDefaults.standard.set(Provider.ollama.rawValue, forKey: "provider")
+                    // Only "all set" if it really is. Otherwise show what's missing.
+                    Task { await LocalAI.shared.refresh(); if case .ready = LocalAI.shared.status { step = 3 } else { openSettings() } }
                 } label: { Label("Run on this Mac", systemImage: "desktopcomputer") }.buttonStyle(SoftButtonStyle(height: 48))
             }
             if !state.signedIn, !state.brainStatus.isEmpty, state.brainStatus != "Not signed in" {
@@ -190,19 +194,22 @@ struct OnboardingView: View {
     private var ready: some View {
         VStack(spacing: 18) {
             FloatingBuddy(mood: .happy)
-            title("You're all set", "Cloudy is listening. Just talk.")
+            if canHear { title("You're all set", "Cloudy is listening. Just talk.") }
+            else { title("Cloudy can't hear you yet", "Allow Microphone and Speech Recognition first.") }
             VStack(spacing: 10) {
                 Example(text: "Open a new tab", note: "instant")
                 Example(text: "Scroll down", note: "instant")
-                Example(text: "Cloudy, find flights to Tokyo next Friday", note: "AI")
+                Example(text: "Find flights to Tokyo next Friday", note: "AI")
             }
             HStack(spacing: 14) {
                 Tip(keys: "⌃ Space", text: "type instead")
                 Tip(keys: "Esc Esc", text: "stop anything")
             }
-            Button("Done") { finish() }.buttonStyle(SkyButtonStyle(height: 52))
+            Button(canHear ? "Done" : "Show me the switches") { if canHear { finish() } else { step = 1 } }.buttonStyle(SkyButtonStyle(height: 52))
         }
     }
+
+    private var canHear: Bool { watcher.granted[.microphone] == true && watcher.granted[.speech] == true }
 
     private var privacyNote: some View {
         HStack(spacing: 6) {

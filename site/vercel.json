@@ -1,7 +1,8 @@
 {
   "cleanUrls": true,
   "headers": [
-    { "source": "/(.*)\\.(woff2|png|svg|webp|jpg|mp4)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }] },
-    { "source": "/lenis.min.js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }] }
+    {"source": "/update.json", "headers": [{"key": "Cache-Control", "value": "public, max-age=0, must-revalidate"}]},
+    {"source": "/(.*)\\.(woff2|png|svg|webp|jpg|mp4)", "headers": [{"key": "Cache-Control", "value": "public, max-age=2592000"}]},
+    {"source": "/lenis.min.js", "headers": [{"key": "Cache-Control", "value": "public, max-age=2592000"}]}
   ]
 }

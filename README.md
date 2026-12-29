@@ -53,7 +53,7 @@ These are recordings of the real app at normal speed. The commands were fed in a
 | --- | --- |
 | ChatGPT | Sign in with your ChatGPT account |
 | OpenAI, Anthropic, Gemini, OpenRouter | Your own API key, kept in the macOS Keychain |
-| Ollama | A local model that can see images |
+| Ollama | Nothing leaves your Mac. Cloudy looks at your Mac and suggests the free models that suit it, leaving memory for your other apps. Small ones are best at simple requests; a Mac with more memory can run much stronger ones |
 
 <p align="center">
 <img src="docs/choose-ai.png" width="49%" alt="Setup: sign in with ChatGPT, use an API key, or run on this Mac">
@@ -106,7 +106,7 @@ Cloudy isn't signed with a paid Apple developer account. Open **System Settings 
 
 ## Privacy
 
-Speech is turned into text on your Mac. When a task needs an AI, your request and a picture of the screen go to the AI you chose. With Ollama, they stay on your Mac.
+Speech is turned into text on your Mac. When a task needs an AI, your request and a picture of the screen go to the AI you chose. With Ollama, they stay on your Mac. The full details are in the [privacy page](site/privacy.html).
 
 Signing in with ChatGPT uses OpenAI's open-source Codex engine, which Cloudy downloads the first time and checks before using.
 
@@ -119,6 +119,6 @@ Signing in with ChatGPT uses OpenAI's open-source Codex engine, which Cloudy dow
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Mohammed Essam. The Outfit font is under the [SIL Open Font License](Resources/Fonts/OFL.txt).
+[MIT](LICENSE) © 2026 Mohammed Essam. The Outfit font is under the [SIL Open Font License](Resources/Fonts/OFL.txt). The website’s sounds are public-domain (CC0) recordings from [VS Chamber Orchestra: Community Edition](https://github.com/sgossner/VSCO-2-CE), [Kenney](https://kenney.nl) and [rubberduck on OpenGameArt](https://opengameart.org/content/100-cc0-sfx).
 
 Cloudy is an independent project and isn't affiliated with OpenAI.

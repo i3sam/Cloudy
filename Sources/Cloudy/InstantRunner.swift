@@ -8,6 +8,8 @@ final class InstantRunner {
     let state: AppState
     lazy var pointer = Pointer(state: state)
     private var lastNewTab = Date.distantPast
+    /// The AI opened a tab itself: the next address belongs in it.
+    func openedTab() { lastNewTab = Date() }
     var showCursor: Bool { UserDefaults.standard.object(forKey: "showCursor") as? Bool ?? true }
 
     init(state: AppState) { self.state = state }
@@ -110,6 +112,21 @@ final class InstantRunner {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { Keyboard.type(text); done(.done("Find “\(text)”")) }
             } else { ok() }
         case .openURL(let raw): openSite(raw, done)
+        case .playVideo(let q):
+            state.phase = .working; state.step = "Finding it on YouTube"; state.taskStart = state.taskStart ?? Date()
+            finding?.cancel()
+            finding = Task { @MainActor [self] in
+                let top = await Self.topVideo(q)
+                guard !Task.isCancelled else { return }
+                state.taskStart = nil
+                if let top {
+                    openURL("https://www.youtube.com/watch?v=" + top.id)
+                    done(.done("Playing " + (top.title.isEmpty ? q : String(top.title.prefix(60)))))
+                } else {
+                    openURL(IntentParser.searchURL(onSite: "https://www.youtube.com", q)!)
+                    done(.done("Here’s what YouTube has. Pick one"))
+                }
+            }
         case .search(let q):
             var c = URLComponents(string: "https://www.google.com/search")!
             c.queryItems = [URLQueryItem(name: "q", value: q)]
@@ -154,7 +171,7 @@ final class InstantRunner {
                 let label = name.lowercased().contains("tab") ? "Closed \(name.capitalized)" : "Closed \(name.capitalized) tab"
                 if tab.selected { Keyboard.press("cmd+w"); done(.done(label)); return }
                 let close = {
-                    AXUIElementPerformAction(tab.element, kAXPressAction as CFString)
+                    AX.perform(tab.element, kAXPressAction)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { Keyboard.press("cmd+w"); done(.done(label)) }
                 }
                 if showCursor { pointer.fly(to: tab.frame.center, label: label) { close() } } else { close() }
@@ -210,7 +227,8 @@ final class InstantRunner {
         case .lockScreen: key("ctrl+cmd+q")
 
         // Editing
-        case .typeText(let t): Keyboard.type(t); ok()
+        case .typeText(let t):
+            if Phone.isFront { Task { await Phone.type(t); ok() } } else { Keyboard.type(t); ok() }
         case .click(let name):
             // A page that just loaded may still be building its accessibility tree: look again briefly.
             findNamed(name, tries: Browser.frontmostIsBrowser ? 5 : 2) { [self] hit in
@@ -276,12 +294,43 @@ final class InstantRunner {
         }
     }
 
+    // MARK: - YouTube
+
+    /// So "stop" also stops a search that's still running.
+    var finding: Task<Void, Never>?
+
+    /// The first result, read straight from YouTube's results page, only as far as needed. No clicking around.
+    static func topVideo(_ q: String) async -> (id: String, title: String)? {
+        guard let s = IntentParser.searchURL(onSite: "https://www.youtube.com", q), let url = URL(string: s) else { return nil }
+        var r = URLRequest(url: url, timeoutInterval: 5)
+        r.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", forHTTPHeaderField: "User-Agent")
+        r.setValue("en", forHTTPHeaderField: "Accept-Language")
+        let request = r, t = Date()
+        let found: (id: String, title: String)?? = await within(6) {
+            guard let (bytes, _) = try? await URLSession(configuration: .ephemeral).bytes(for: request) else { return nil }
+            var data = Data(), next = 200_000
+            do {
+                for try await b in bytes {
+                    data.append(b)
+                    if data.count == next {
+                        next += 100_000
+                        if let v = VideoRequest.top(in: String(decoding: data, as: UTF8.self)) { return v }
+                    }
+                }
+            } catch { return nil }
+            return VideoRequest.top(in: String(decoding: data, as: UTF8.self))
+        }
+        Log.write(String(format: "youtube: %@ in %.0f ms", (found ?? nil)?.id ?? "nothing", Date().timeIntervalSince(t) * 1000))
+        return found ?? nil
+    }
+
     // MARK: - Sites
 
     /// "Open YouTube": if it's already open in a tab, go there. Otherwise open it.
     func openSite(_ raw: String, _ done: @escaping (Outcome) -> Void) {
         let site = IntentParser.siteName(forHome: raw)
         let name = site.map { $0.count <= 1 ? $0.uppercased() : IntentParser.properName($0) } ?? raw
+        if let searched = IntentParser.searchedSite(raw) { openURL(raw); done(.done(searched)); return }
         // "Open a new tab and go to YouTube" means a new one.
         guard let site, Date().timeIntervalSince(lastNewTab) > 20, let (app, window, tab) = AXFind.openTab(site: site) else {
             openURL(raw); done(.done("Opened \(name)")); return
@@ -332,7 +381,8 @@ final class InstantRunner {
             // The page or app changed while reading: those positions mean nothing now.
             guard NSWorkspace.shared.frontmostApplication?.realPID == app, AX.frontTitle == title, AX.focusedWindowFrame() == win else { done(miss); return }
             let click = { [self] in pointer.fly(to: hit.frame.center, label: label) { Mouse.click(at: hit.frame.center); done(.done(label)) } }
-            if case .confirm(let q) = Safety.checkClick(label: hit.text, role: nil) {
+            let verdict = Safety.checkClick(label: hit.text, role: nil)
+            if case .confirm(let q) = verdict == .allow ? Safety.checkTap(label: hit.text, place: Place.current()) : verdict {
                 ask(q) { yes in if yes { click() } else { done(.done("Didn't click")) } }
             } else { click() }
         }

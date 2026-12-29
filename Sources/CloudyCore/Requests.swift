@@ -81,11 +81,32 @@ extension IntentParser {
         return requestStarts.contains(first)
     }
 
+    /// A request heard at any time, with no name in front. Leaves out the everyday things people say to each other
+    /// that happen to start like a request ("what are you doing", "give me a second").
+    public static func isRequest(_ raw: String) -> Bool {
+        guard looksLikeRequest(raw) else { return false }
+        let t = clean(raw)
+        if matches(t, #"^(what|what's|whats|who|who's|where|where's|when|why|how|how's|which|is|are|does|do|did)\b.*\b(you|you're|your|we|we're)\b"#),
+           !matches(t, #"^how (do|can|would) (you|we) "#) { return false }
+        if matches(t, #"^like (i|you|we|he|she|they|it|it's|that|a|really|literally)\b"#) { return false }
+        if matches(t, #"^(call|text|message|email|tell|give|leave|help|follow|take|join|answer) (me|us) (a (second|sec|minute|moment|break|call)|when|later|back|alone|tomorrow|tonight|if|after)\b"#) { return false }
+        if matches(t, #"^(take care|look at (him|her|you|them|us)|stop (it|that|being|doing)|go (home|away|ahead|to (sleep|bed|school|work))|tell (him|her|them)|give (him|her|them)|help (him|her|them)|is (he|she)|are they|did (he|she|they)|does (he|she))\b"#) { return false }
+        return true
+    }
+
     /// The sentence sounds complete, so there's no need to wait long for more.
     public static func soundsFinished(_ raw: String) -> Bool {
         let words = clean(raw).split(separator: " ").map(String.init)
-        guard words.count >= 3, looksLikeRequest(raw), let last = words.last else { return false }
+        guard words.count >= 3, looksLikeRequest(raw), !soundsUnfinished(raw), let last = words.last else { return false }
         return !danglingEnds.contains(last) && !["that", "saying", "called", "named", "is", "in", "on", "or", "but", "because", "from", "about", "then"].contains(last)
+    }
+
+    /// "go to tab…", "open a new…": the rest is still on its way, so give it a moment longer.
+    public static func soundsUnfinished(_ raw: String) -> Bool {
+        let t = clean(raw)
+        guard t.contains(" "), let last = t.split(separator: " ").last.map(String.init) else { return false }
+        return danglingEnds.contains(last) || ["new", "from", "about", "saying", "called", "named", "or", "but", "because"].contains(last)
+            || matches(t, #"^(go|switch|jump) to (the )?tab( number)?$"#)
     }
 
     /// "It's nice. Open YouTube" → "Open YouTube", unless the earlier part was a request too.
@@ -93,6 +114,8 @@ extension IntentParser {
         let parts = raw.replacingOccurrences(of: #"([.?!])\s+"#, with: "$1\n", options: .regularExpression)
             .split(separator: "\n").map(String.init)
         guard parts.count > 1, let last = parts.last, !parts.dropLast().contains(where: { looksLikeRequest($0) || parseOne(clean($0), original: $0) != nil }) else { return nil }
+        // At the end of a longer conversation, a word like "cut" isn't a command, unless Cloudy is called by name.
+        guard Wake.split(last).woke || parts.dropLast().reduce(0, { $0 + $1.split(separator: " ").count }) <= 4 else { return nil }
         return last
     }
 }
@@ -100,7 +123,7 @@ extension IntentParser {
 /// "Hey Cloudy, …" detection.
 public enum Wake {
     static let pattern = try! NSRegularExpression(
-        pattern: #"^\s*(?:hey|hi|ok|okay|yo)?[\s,]*(?:cloudive|cl[ao]ude? ?(?:dive|if)|cloud(?:y|ie|i| e)|claud(?:e|y|ie)|clowdy|klaudie|clawed)\b[\s,.!?:]*"#,
+        pattern: #"^\s*(?:hey|hi|ok|okay|yo)?[\s,]*(?:cloudive|cl[ao]ude? ?(?:dive|if)|cloudd?(?:y|ie|i| e)|claud(?:e|y|ie)|clowdy|klaudie|clawed)\b[\s,.!?:]*"#,
         options: [.caseInsensitive])
 
     public static func split(_ s: String) -> (woke: Bool, rest: String) {

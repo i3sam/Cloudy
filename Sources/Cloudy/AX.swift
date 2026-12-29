@@ -16,6 +16,13 @@ enum AX {
         return el
     }
 
+    /// Cloudy's own windows. macOS answers questions about them right here, on the thread that asks, while the window is drawing: that crashes.
+    /// So nothing in Cloudy may ever read Cloudy.
+    static func isOurs(_ el: AXUIElement) -> Bool {
+        var p: pid_t = 0
+        return AXUIElementGetPid(el, &p) == .success && p == getpid()
+    }
+
     static var frontApp: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
 
     /// The name of whatever is under this point (or of the button around it).
@@ -34,27 +41,27 @@ enum AX {
 
     static func attr<T>(_ el: AXUIElement, _ name: String) -> T? {
         var v: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success else { return nil }
+        guard !isOurs(el), AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success else { return nil }
         return v as? T
     }
 
     static func element(_ el: AXUIElement, _ name: String) -> AXUIElement? {
         var v: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success, let v,
+        guard !isOurs(el), AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success, let v,
               CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
         return (v as! AXUIElement)
     }
 
     static func children(_ el: AXUIElement) -> [AXUIElement] {
         var v: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(el, kAXChildrenAttribute as CFString, &v) == .success,
+        guard !isOurs(el), AXUIElementCopyAttributeValue(el, kAXChildrenAttribute as CFString, &v) == .success,
               let arr = v as? [AXUIElement] else { return [] }
         return arr
     }
 
     static func frame(_ el: AXUIElement) -> CGRect? {
         var pv: CFTypeRef?, sv: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(el, kAXPositionAttribute as CFString, &pv) == .success,
+        guard !isOurs(el), AXUIElementCopyAttributeValue(el, kAXPositionAttribute as CFString, &pv) == .success,
               AXUIElementCopyAttributeValue(el, kAXSizeAttribute as CFString, &sv) == .success,
               let pv, let sv else { return nil }
         var p = CGPoint.zero, s = CGSize.zero
@@ -65,14 +72,14 @@ enum AX {
 
     static func actions(_ el: AXUIElement) -> [String] {
         var names: CFArray?
-        guard AXUIElementCopyActionNames(el, &names) == .success, let arr = names as? [String] else { return [] }
+        guard !isOurs(el), AXUIElementCopyActionNames(el, &names) == .success, let arr = names as? [String] else { return [] }
         return arr
     }
 
     @discardableResult
     static func perform(_ el: AXUIElement, _ action: String) -> Bool {
         // No answer in time means it was delivered but the app is busy with it (a dialog opened): pressing again would do it twice.
-        [.success, .cannotComplete].contains(AXUIElementPerformAction(el, action as CFString))
+        !isOurs(el) && [.success, .cannotComplete].contains(AXUIElementPerformAction(el, action as CFString))
     }
 
     /// A stuck app must not hold us up: by default macOS waits 6 s per question.
@@ -84,13 +91,13 @@ enum AX {
         let q: [String: Any] = ["AXSearchKey": "AXAnyTypeSearchKey", "AXSearchText": text, "AXResultsLimit": limit,
                                 "AXDirection": "AXDirectionNext", "AXVisibleOnly": true, "AXImmediateDescendantsOnly": false]
         var v: CFTypeRef?
-        guard AXUIElementCopyParameterizedAttributeValue(page, "AXUIElementsForSearchPredicate" as CFString, q as CFDictionary, &v) == .success else { return nil }
+        guard !isOurs(page), AXUIElementCopyParameterizedAttributeValue(page, "AXUIElementsForSearchPredicate" as CFString, q as CFDictionary, &v) == .success else { return nil }
         return v as? [AXUIElement]
     }
 
     @discardableResult
     static func set(_ el: AXUIElement, _ name: String, _ value: CFTypeRef) -> Bool {
-        AXUIElementSetAttributeValue(el, name as CFString, value) == .success
+        !isOurs(el) && AXUIElementSetAttributeValue(el, name as CFString, value) == .success
     }
 
     /// The focused window of the frontmost app (global, top-left origin).
@@ -124,6 +131,15 @@ enum AX {
     }
 
     /// The name or placeholder of the text box you're typing in.
+    /// Whether typing would go anywhere: the focused control takes text.
+    static func focusIsEditable() -> Bool {
+        guard let pid = frontApp?.realPID, let el = element(app(pid), kAXFocusedUIElementAttribute) else { return false }
+        let role: String = attr(el, kAXRoleAttribute) ?? ""
+        if ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(role) { return true }
+        var can: DarwinBoolean = false
+        return !isOurs(el) && AXUIElementIsAttributeSettable(el, kAXSelectedTextRangeAttribute as CFString, &can) == .success && can.boolValue && role != "AXWebArea"
+    }
+
     static func focusedLabel() -> String? {
         guard let pid = frontApp?.realPID, let f = element(app(pid), kAXFocusedUIElementAttribute) else { return nil }
         for k in ["AXPlaceholderValue", kAXDescriptionAttribute, kAXTitleAttribute] { if let t: String = attr(f, k), !t.isEmpty { return t } }

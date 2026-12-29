@@ -205,6 +205,17 @@ enum Log {
     }()
     private static let q = DispatchQueue(label: "cloudy.log")
 
+    static func clear() { q.async { try? FileManager.default.removeItem(at: url) } }
+
+    /// Keeps the newest part, so the log never grows without end.
+    static func trim(to limit: Int = 1_000_000) {
+        q.async {
+            guard let d = try? Data(contentsOf: url), d.count > limit else { return }
+            let tail = d.suffix(limit / 2)
+            try? tail.suffix(from: tail.firstIndex(of: 10).map { tail.index(after: $0) } ?? tail.startIndex).write(to: url)
+        }
+    }
+
     static func write(_ s: String) {
         let line = "\(ISO8601DateFormatter().string(from: Date())) \(s.trimmingCharacters(in: .whitespacesAndNewlines))\n"
         q.async {

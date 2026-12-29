@@ -24,7 +24,7 @@ public final class SkillStore: @unchecked Sendable {
     public init(directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         url = directory.appendingPathComponent("skills.json")
-        if let d = try? Data(contentsOf: url), let s = try? JSONDecoder().decode([Skill].self, from: d) { skills = s }
+        if let d = try? Data(contentsOf: url), let s = try? JSONDecoder().decode([Skill].self, from: d) { skills = s.filter { Playback.asked($0.request).isEmpty } }
     }
 
     public var all: [Skill] { lock.withLock { skills } }
@@ -51,6 +51,8 @@ public final class SkillStore: @unchecked Sendable {
     public static func canLearn(_ request: String, _ steps: [SkillStep]) -> Bool {
         let w = words(request)
         guard (1...6).contains(w.count), (1...3).contains(steps.count), !w.contains(where: { changing.contains($0) || Int($0) != nil }) else { return false }
+        // Playing or pausing depends on what is playing right now, and opening the page isn't playing it.
+        guard Playback.asked(request).isEmpty else { return false }
         let topic = w.filter { !verbs.contains($0) }.map(stem)
         guard !topic.isEmpty else { return false }
         var named = 0, keysOnly = true

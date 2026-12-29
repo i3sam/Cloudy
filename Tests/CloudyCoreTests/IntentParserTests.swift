@@ -25,7 +25,6 @@ final class IntentParserTests: XCTestCase {
         XCTAssertEqual(p("go to youtube"), [.openURL("https://www.youtube.com")])
         XCTAssertEqual(p("open gmail"), [.openURL("https://mail.google.com")])
         XCTAssertEqual(p("open apple.com"), [.openURL("https://apple.com")])
-        XCTAssertEqual(p("open a new tab and go to youtube"), [.openURL("https://www.youtube.com")])
         XCTAssertEqual(p("search for cheap flights to tokyo"), [.search("cheap flights to tokyo")])
         XCTAssertEqual(p("search lofi music on youtube"), [.openURL("https://www.youtube.com/results?search_query=lofi%20music")])
     }
@@ -113,7 +112,7 @@ final class NewCommandTests: XCTestCase {
         XCTAssertNil(p("search for"))
         // More than a search: the AI does these.
         XCTAssertNil(p("Look up cumulonimbus clouds and find out how tall they can get"))
-        XCTAssertNil(p("search lofi music on youtube and play the first video"))
+        XCTAssertEqual(p("search lofi music on youtube and play the first video"), [.playVideo("lofi music")])
         XCTAssertEqual(p("search for rock and roll"), [.search("rock and roll")])
         XCTAssertEqual(p("search for show and tell"), [.search("show and tell")])
         XCTAssertNil(p("open my"))
@@ -191,6 +190,72 @@ final class SafetyAndWebTests: XCTestCase {
         XCTAssertEqual(p("open discord"), [.openApp("discord")])
         XCTAssertEqual(p("now open spotify"), [.openApp("spotify")])
     }
+    func testSearchHappensWhereYouAre() {
+        let civic = "https://www.youtube.com/results?search_query=honda%20civic"
+        XCTAssertEqual(p("open youtube.com then search for Honda Civic"), [.openURL(civic)])
+        XCTAssertEqual(p("Open youtube.com, then search for Honda Civic."), [.openURL(civic)])
+        XCTAssertEqual(p("go to youtube and search honda civic"), [.openURL(civic)])
+        XCTAssertEqual(p("open a new tab and go to youtube and search for honda civic"), [.newTab, .openURL(civic)])
+        XCTAssertEqual(p("open chrome and search for honda civic"), [.openApp("chrome"), .search("honda civic")])
+        XCTAssertEqual(p("open google and search for honda civic"), [.openURL("https://www.google.com"), .search("honda civic")])
+        // No shortcut for these: the AI does them.
+        XCTAssertNil(p("open spotify and search for daft punk"))
+        XCTAssertNil(p("open cars.com then search for honda civic"))
+        XCTAssertEqual(IntentParser.searchURL(onSite: "https://m.youtube.com/watch?v=1", "a&b"), "https://www.youtube.com/results?search_query=a%26b")
+        XCTAssertNil(IntentParser.searchURL(onSite: "https://notyoutube.com", "x"))
+    }
+    func testFindAndPlayHoweverItsSaid() {
+        let q = "nba youngboy song blackball"
+        XCTAssertEqual(p("open google chrome search for youtube then uhh go search for like that nba youngboy song, Blackball, play it aswell I guess"), [.openApp("google chrome"), .playVideo(q)])
+        XCTAssertEqual(p("Open a new tab, go to YouTube, and play Honda Civic Type R review"), [.newTab, .playVideo("honda civic type r review")])
+        XCTAssertEqual(p("open youtube and play jazz"), [.playVideo("jazz")])
+        XCTAssertEqual(p("play blinding lights on youtube"), [.playVideo("blinding lights")])
+        XCTAssertEqual(p("Go to youtube.com, search for lofi beats and then click on the first video"), [.playVideo("lofi beats")])
+        XCTAssertEqual(p("play like a prayer on youtube in a new tab"), [.newTab, .playVideo("like a prayer")])
+        XCTAssertEqual(p("search youtube for call me maybe"), [.openURL("https://www.youtube.com/results?search_query=call%20me%20maybe")])
+        XCTAssertEqual(VideoRequest.parse("search for lofi beats and play it", onYouTube: true), [.playVideo("lofi beats")])
+        // Not about playing a video, or more than that.
+        for s in ["open youtube", "play it on youtube", "play music", "play the first one", "search for youtube tutorials", "play jazz", "pause youtube", "play"] {
+            XCTAssertNil(VideoRequest.parse(s), s)
+        }
+        XCTAssertNil(VideoRequest.parse("open youtube, play jazz and turn the volume down"))
+        XCTAssertNil(VideoRequest.parse("open youtube and subscribe to honda"))
+    }
+    func testANewTabIsANewTab() {
+        XCTAssertEqual(p("open a new tab and go to youtube"), [.newTab, .openURL("https://www.youtube.com")])
+    }
+    func testEasyStepsHappenAtOnce() {
+        let g = IntentParser.headStart("Open a new tab, go to gmail and find the invoice from Dana")
+        XCTAssertEqual(g?.first, [.newTab, .openURL("https://mail.google.com")]); XCTAssertEqual(g?.rest, "find the invoice from Dana")
+        let v = IntentParser.headStart("open youtube, play jazz and turn the volume down")
+        XCTAssertEqual(v?.first, [.playVideo("jazz")]); XCTAssertEqual(v?.rest, "turn the volume down")
+        XCTAssertNil(IntentParser.headStart("write a note saying hello and send it"))
+        XCTAssertNil(IntentParser.headStart("type hello and send it"))
+        XCTAssertNil(IntentParser.headStart("open youtube"))
+    }
+    func testTopVideoAndShortList() {
+        let page = #"{"adSlotRenderer":{"x":1}},{"videoRenderer":{"videoId":"abc_DEF-123","thumbnail":{},"title":{"runs":[{"text":"Honda \"Civic\" \u0026 more"}]}}}"#
+        let v = VideoRequest.top(in: page); XCTAssertEqual(v?.id, "abc_DEF-123"); XCTAssertEqual(v?.title, "Honda \"Civic\" & more")
+        XCTAssertNil(VideoRequest.top(in: "<html>consent</html>"))
+        let items = [("text", "Hello"), ("button", "Back"), ("button", "Back"), ("button", ""), ("link", "Honda Civic 2026"), ("search", "")].map { (role: $0.0, label: $0.1) }
+        XCTAssertEqual(ShortList.pick(items, task: "play the honda one", limit: 2), [4, 5])
+        XCTAssertEqual(ShortList.pick(items, task: "", limit: 10), [0, 1, 4, 5])
+    }
+    func testLongRequestsAreSplit() {
+        XCTAssertEqual(TaskParts.split("open youtube, search for honda civic, then play the first video and turn it up"),
+                       ["open youtube", "search for honda civic", "play the first video", "turn it up"])
+        XCTAssertEqual(TaskParts.split("Find the invoice from Dana. Add it to my notes and tell me the total").count, 3)
+        XCTAssertFalse(TaskParts.isLong("write a note about salt and pepper"))
+        XCTAssertFalse(TaskParts.isLong("search for rock and roll"))
+        XCTAssertEqual(TaskParts.brief("open my mail"), "")
+    }
+    func testTabInANamedBrowser() {
+        XCTAssertEqual(p("open a new tab in chrome"), [.openApp("chrome"), .newTab])
+        XCTAssertEqual(p("Open a new tab in Google Chrome."), [.openApp("chrome"), .newTab])
+        XCTAssertEqual(p("new tab in safari"), [.openApp("safari"), .newTab])
+        XCTAssertEqual(p("close this tab in the browser"), [.closeTab])
+        XCTAssertEqual(p("open youtube in chrome"), [.openURL("https://www.youtube.com")])
+    }
     func testQuitIsRisky() {
         XCTAssertEqual(Safety.checkClick(label: "Save and Quit", role: "AXButton"), .confirm("Click “Save and Quit”?"))
     }
@@ -215,6 +280,39 @@ final class TypeIntoFieldTests: XCTestCase {
         XCTAssertNil(IntentParser.parse("type see you soon in the message box"))
         XCTAssertNil(IntentParser.parse("type hello into the search field"))
         XCTAssertEqual(IntentParser.parse("type hello world"), [.typeText("hello world")])
+    }
+}
+
+final class TypeDescribedTextTests: XCTestCase {
+    func testDescribedTextGoesToAI() {
+        for s in ["Type a message, wishing her happy New Year, 2027", "type a note saying I'll be late", "type a short reply telling him thanks",
+                  "Type an email to Sam about the invoice", "type out a quick message to my mom asking if she's home", "type a poem about the sea"] {
+            XCTAssertNil(IntentParser.parse(s), s)
+            XCTAssertTrue(IntentParser.looksLikeRequest(s), s)
+        }
+    }
+    func testExactTextIsStillTyped() {
+        XCTAssertEqual(IntentParser.parse("type a new message"), [.typeText("a new message")])
+        XCTAssertEqual(IntentParser.parse("type the cat sat on the mat"), [.typeText("the cat sat on the mat")])
+        XCTAssertEqual(IntentParser.parse("type happy new year 2027"), [.typeText("happy new year 2027")])
+        XCTAssertEqual(IntentParser.parse("type see you at the post office"), [.typeText("see you at the post office")])
+    }
+}
+
+final class SearchHereTests: XCTestCase {
+    func testSearchingThisSiteIsNotAWebSearch() {
+        for s in ["search this site for Felix Baumgartner", "look for the invoice in this folder", "search the page for prices", "search for Sam in this chat"] {
+            XCTAssertNil(IntentParser.parse(s), s); XCTAssertTrue(IntentParser.looksLikeRequest(s), s)
+        }
+        XCTAssertEqual(IntentParser.parse("search for flights to rome"), [.search("flights to rome")])
+        XCTAssertEqual(IntentParser.parse("find prices on this page"), [.find("prices")])
+    }
+}
+
+final class UnfinishedTests: XCTestCase {
+    func testWaitsForTheRest() {
+        for s in ["go to tab", "open a new", "go to the", "Hey, switch to tab number"] { XCTAssertTrue(IntentParser.soundsUnfinished(s), s) }
+        for s in ["go to tab 4", "open a new tab", "new", "scroll down", "close this tab"] { XCTAssertFalse(IntentParser.soundsUnfinished(s), s) }
     }
 }
 
@@ -306,5 +404,27 @@ final class CursorCommandTests: XCTestCase {
     func testNoShortcutNamesOnTheBar() {
         XCTAssertEqual(IntentParser.plain("cmd+2"), "Tab 2")
         XCTAssertFalse(IntentParser.plain("cmd+opt+j").contains("+"))
+    }
+
+    /// No "Cloudy" needed for a request; everyday talk still isn't one.
+    func testRequestsNeedNoName() {
+        for t in ["Find flights to Tokyo next Friday", "Can you summarize this page", "Send an email to my teacher", "What's the capital of Peru", "How do you delete a page in Word",
+                  "Open the first email", "Reply saying I'll be late", "Write a note about tomorrow", "Give me a summary of this", "Tell me what this says", "Like the first post"] { XCTAssertTrue(IntentParser.isRequest(t), t) }
+        for t in ["What are you doing", "Do you want some tea", "Where are we going", "Give me a second", "Call me when you get home", "Like I said before", "Look at him", "Did she call",
+                  "Tell him I said hi", "Stop it", "I went there yesterday", "Yeah that's funny", "Are you coming tonight"] { XCTAssertFalse(IntentParser.isRequest(t), t) }
+    }
+
+    func testWaitsForTheRestOfTheSentence() {
+        for t in ["Open a new", "Send it to the", "Write a note called", "Make a new"] { XCTAssertFalse(IntentParser.soundsFinished(t), t); XCTAssertTrue(IntentParser.soundsUnfinished(t), t) }
+        XCTAssertTrue(IntentParser.soundsFinished("Find flights to Tokyo"))
+        XCTAssertEqual(Wake.split("Clouddy open Notes").rest, "open Notes")
+    }
+
+    /// 28 December 2026: a conversation ending in "just cut" pressed Cut in the app in front.
+    func testTalkEndingInACommandIsntOne() {
+        XCTAssertNil(IntentParser.parse("You don't need me, either It's just you go to the website. and just cut"))
+        XCTAssertNil(IntentParser.parse("So then he told me about the whole thing. Go back"))
+        XCTAssertNotNil(IntentParser.parse("That's nice. Go back"))
+        XCTAssertNotNil(IntentParser.parse("I was telling him about the whole thing. Cloudy, go back"))
     }
 }

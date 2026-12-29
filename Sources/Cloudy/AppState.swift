@@ -55,12 +55,14 @@ final class AppState {
 
     // Brain
     var signedIn = false
+    /// Your ChatGPT plan has quicker answers to switch on.
+    var hasFastAnswers = false
     var accountLabel = ""
     var brainStatus = "Checking…"
 
     var confirmHandler: ((Bool) -> Void)? = nil
 
-    func flashDone(_ text: String) {
+    func flashDone(_ text: String, for seconds: Double = 2.2) {
         // A question is waiting for a yes/no: an older result must not replace it.
         guard phase != .confirm else { return }
         result = text
@@ -68,7 +70,7 @@ final class AppState {
         cursorMood = .happy
         let stamp = Date()
         lastFlash = stamp
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             guard let self, self.lastFlash == stamp, self.phase == .done else { return }
             self.phase = self.listeningEnabled ? .idle : .muted
             self.cursorGoHome()

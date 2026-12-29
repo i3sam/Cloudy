@@ -40,6 +40,17 @@ public enum Safety {
         return .allow
     }
 
+    /// Your iPhone, seen through iPhone Mirroring. Which app is open there is unknown, so it gets the careful rules of a chat.
+    public static let phone = "iPhone Mirroring"
+    static func isPhone(_ place: String) -> Bool { place.hasPrefix(phone) }
+
+    /// Tapping on the iPhone can ring someone straight away.
+    public static func checkTap(label: String?, place: String) -> Verdict {
+        guard isPhone(place), let l = label?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty, l.split(separator: " ").count <= 3,
+              ["call", "video call", "audio", "facetime", "ring", "install", "reset", "go live", "slide to power off"].contains(where: { containsWord(l.lowercased(), $0) }) else { return .allow }
+        return .confirm("Tap “\(l)” on your iPhone?")
+    }
+
     static func isSocial(_ place: String) -> Bool {
         let p = place.lowercased()
         return ["instagram", "reddit", "tiktok", "twitter", "//x.com", "linkedin", "threads.", "snapchat", "facebook"].contains { p.contains($0) }
@@ -79,6 +90,7 @@ public enum Safety {
 
     /// place: app name, window title and web address. Covers chat apps and chats inside a browser.
     public static func isMessaging(_ place: String) -> Bool {
+        if isPhone(place) { return true }
         let p = place.lowercased()
         return ["messages", "slack", "discord", "whatsapp", "telegram", "mail", "teams", "signal", "messenger", "instagram", "tiktok.com/messages",
                 "facebook.com", "linkedin.com/messaging", "outlook", "chat.google.com", "/messages", "/chat"].contains { p.contains($0) }

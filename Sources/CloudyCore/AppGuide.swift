@@ -6,6 +6,13 @@ public enum AppGuide {
     struct Guide { let apps: [String]; let hosts: [String]; let text: String }
 
     static let guides: [Guide] = [
+        Guide(apps: ["iphone mirroring"], hosts: [], text: """
+        This is the user's real iPhone, shown in a window. The screenshot is only the iPhone's screen. A click is a tap. Nothing on it has a real name: the list is text read off the picture, so for icons aim with x,y. \
+        Open an app: iphone with do=open_app (never open_app: that opens it on the Mac). Leave an app: iphone do=home. Go back a page: tap the arrow or name at the top left. Search inside an app: many have it at the bottom, or scroll up a little to reveal it. \
+        Lists: scroll with x,y over the list. Next page or photo: scroll right. Swipe a row or pull down: drag. Long press: click with hold=true. Typing goes to the field you tapped, so tap it first. Autocorrect can change words: check the text before sending. \
+        In a chat the send button is a round arrow beside the box; Cloudy asks the user first. Never tap a phone or video icon, pay, or enter a passcode unless the user asked for exactly that; if unsure use ask_user. The iPhone's camera and microphone don't work here. \
+        If it says iPhone in Use, asks for a password or can't connect, use ask_user: only the user can fix that.
+        """),
         Guide(apps: ["illustrator"], hosts: [], text: """
         Illustrator: a canvas app. Home screen: “New file”/“Create new”; or menu File > New, then the dialog's Create button. Tools by single key (canvas focused, not typing): v select, a direct select, p pen, b brush, n pencil, m rectangle, l ellipse, \\ line, t type, i eyedropper, r rotate, s scale, shift+x swap fill/stroke, d default colours. \
         A shape stays selected after you draw it, and choosing a colour recolours whatever is selected: press cmd+shift+a (deselect) before choosing the next colour, then draw. Draw shapes with drag (modifiers shift = perfect circle/square, opt = from the centre). Clicking once on the canvas with a shape tool opens a dialog for an exact size. After typing text press esc, then v. cmd+0 fits the artboard, cmd+2 locks, cmd+g groups, cmd+d repeats. Colours: Properties panel on the right, or double-click the fill square at the bottom of the toolbar and type a hex code.

@@ -15,6 +15,8 @@ final class Voice {
     var onLevel: ((Double) -> Void)?
     var onError: ((String) -> Void)?
     private(set) var running = false
+    /// Counts starts, so a slow start that was paused can tell it is out of date.
+    private var session = 0
 
     static var authorized: Bool { LegacyVoice.authorized }
     static func requestAccess(_ done: @escaping @Sendable (Bool) -> Void) { LegacyVoice.requestAccess(done) }
@@ -52,7 +54,9 @@ final class Voice {
         guard Self.authorized else { onError?("Allow Microphone and Speech Recognition"); return }
         guard SpeechTranscriber.isAvailable else { startLegacy(); return }
         running = true
-        Task { await startAnalyzer() }
+        session += 1
+        let mine = session
+        Task { await startAnalyzer(mine) }
     }
 
     func stop() {
@@ -65,7 +69,10 @@ final class Voice {
         if let a = analyzer { Task { await a.cancelAndFinishNow() } }
         analyzer = nil
         legacy?.stop(); legacy = nil
-        finalized = ""; volatile = ""
+        finalized = ""; volatile = ""; utteranceStart = nil; pausedText = ""
+        // The next session's audio clock starts at zero again. Keeping these would make it ignore
+        // everything you say until it has listened longer than the last session did.
+        committedThrough = .zero; finalizedThrough = .zero
         onLevel?(0)
     }
 
@@ -84,15 +91,15 @@ final class Voice {
 
     // MARK: - Analyzer
 
-    private func startAnalyzer() async {
+    private func startAnalyzer(_ mine: Int) async {
         do {
             let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en-US")) ?? Locale(identifier: "en-US")
-            let t = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+            let t = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [.audioTimeRange])
             if let req = try await AssetInventory.assetInstallationRequest(supporting: [t]) {
                 onError?("Getting voice ready…")
                 try await req.downloadAndInstall()
             }
-            guard running else { return }
+            guard running, mine == session else { return }
             let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [t])
             let context = AnalysisContext()
             context.contextualStrings[.general] = ["Cloudy", "hey Cloudy", "new tab", "scroll up", "scroll down",
@@ -102,9 +109,11 @@ final class Voice {
             try? await a.setContext(context)
             try await a.prepareToAnalyze(in: format)
             try await a.start(inputSequence: stream)
+            // Paused (and maybe resumed) while this was getting ready: leave it to the newer session.
+            guard running, mine == session else { await a.cancelAndFinishNow(); return }
             analyzer = a; transcriber = t; input = cont
             try startMic(target: format)
-            resultsTask = Task { [weak self] in await self?.readResults(t) }
+            resultsTask = Task { [weak self] in await self?.readResults(t, mine) }
             timer = Timer.scheduledTimer(withTimeInterval: 0.04, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.tick() }
             }
@@ -115,6 +124,7 @@ final class Voice {
             onError?("")
             Log.write("voice: SpeechAnalyzer ready (\(locale.identifier))")
         } catch {
+            guard mine == session else { return }
             Log.write("voice: analyzer failed (\(error)); using legacy recognizer")
             running = false
             startLegacy()
@@ -171,12 +181,12 @@ final class Voice {
         try engine.start()
     }
 
-    private func readResults(_ t: SpeechTranscriber) async {
+    private func readResults(_ t: SpeechTranscriber, _ mine: Int) async {
         do {
             for try await r in t.results {
-                // Skip anything belonging to speech we already acted on.
-                if committedThrough > .zero && r.range.start < committedThrough { continue }
-                let text = String(r.text.characters).trimmingCharacters(in: .whitespaces)
+                guard mine == session, running else { return }
+                let text = Self.newWords(r.text, in: r.range, after: committedThrough)
+                if text.isEmpty, committedThrough > .zero, r.range.start < committedThrough { continue }
                 if r.isFinal {
                     // A final can re-cover audio we already finalized; keep only new audio.
                     guard r.range.end > finalizedThrough else { continue }
@@ -194,8 +204,22 @@ final class Voice {
             }
         } catch {
             Log.write("voice results ended: \(error)")
-            if running { restart() }
+            if running, mine == session { restart() }
         }
+    }
+
+    /// Leaves out words we already acted on. One result can hold those and what you said next,
+    /// so this goes by the time of each word rather than dropping the whole result.
+    private static func newWords(_ text: AttributedString, in range: CMTimeRange, after done: CMTime) -> String {
+        var out = ""
+        if done > .zero, range.start < done {
+            for run in text.runs {
+                guard let t = run.audioTimeRange, CMTimeAdd(t.start, CMTimeMultiplyByFloat64(t.duration, multiplier: 0.5)) > done else { continue }
+                out += String(text[run.range].characters)
+            }
+        } else { out = String(text.characters) }
+        // A stray full stop heard in silence isn't speech.
+        return out.trimmingCharacters(in: CharacterSet(charactersIn: " .,\n"))
     }
 
     /// Acts when you've stopped talking: quick for commands, a little longer for sentences.
@@ -205,7 +229,7 @@ final class Voice {
         let now = Date()
         let cleaned = Wake.split(said).rest
         let instant = IntentParser.settleDelay(for: cleaned)
-        let settle = instant ?? (IntentParser.soundsFinished(cleaned) ? 0.75 : 1.0)
+        let settle = instant ?? (IntentParser.soundsFinished(cleaned) ? 0.75 : IntentParser.soundsUnfinished(cleaned) ? 1.7 : 1.0)
         let voiceQuiet = now.timeIntervalSince(lastVoice)
         let textQuiet = now.timeIntervalSince(changedAt)
         let tooLong = now.timeIntervalSince(utteranceStart ?? now) > 25

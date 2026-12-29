@@ -23,6 +23,7 @@ enum Theme {
     static let wallpaper = LinearGradient(colors: [Color(hex: 0x8ECBFF), Color(hex: 0xC7E5FF), Color(hex: 0xEEF7FF)], startPoint: .top, endPoint: .bottom)
 
     static let spring = Animation.spring(response: 0.35, dampingFraction: 0.85)
+    static let page = Animation.spring(response: 0.34, dampingFraction: 0.88)
     static let glide = Animation.spring(response: 0.45, dampingFraction: 0.8)
 
     /// Registers the bundled Outfit font once.

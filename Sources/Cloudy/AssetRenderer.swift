@@ -167,6 +167,19 @@ enum UIRenderer {
             AssetRenderer.write(OnboardingView(state: state, controller: controller, finish: {}, initialStep: step),
                                 size: CGSize(width: 880, height: 660), scale: 1, to: dir.appendingPathComponent("onboarding-\(step).png"))
         }
+        // Forms only draw in a real window, so this one is kept off the screen.
+        for pg in SettingsWindow.pages {
+            let size = SettingsWindow.size
+            let w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -5000, y: -5000), size: size), styleMask: [.titled], backing: .buffered, defer: false)
+            let host = NSHostingView(rootView: SettingsWindow.preview(pg.id, state: state, controller: controller).frame(width: size.width, height: size.height))
+            w.contentView = host
+            w.orderBack(nil)
+            RunLoop.main.run(until: Date().addingTimeInterval(pg.id == "brain" ? 3 : 0.7))
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("settings-\(pg.id).png"))
+            }
+        }
         print("rendered UI to \(dir.path)")
     }
 }

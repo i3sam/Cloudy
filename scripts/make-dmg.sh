@@ -2,7 +2,7 @@
 # Builds build/Cloudy-<version>.dmg with the sky installer window. Needs: pip install dmgbuild
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-$(cat VERSION)}"
 DMGBUILD="${DMGBUILD:-dmgbuild}"
 ./scripts/build-app.sh
 ./build/Cloudy.app/Contents/MacOS/Cloudy --render-assets "$PWD/build/assets" >/dev/null

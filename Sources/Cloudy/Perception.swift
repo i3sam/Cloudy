@@ -17,7 +17,8 @@ struct ScreenElement {
 enum Place {
     static func current() -> String {
         guard let app = NSWorkspace.shared.frontmostApplication else { return "" }
-        var parts = [app.localizedName ?? ""]
+        // One name in every language, so the safety rules always recognise it.
+        var parts = [app.bundleIdentifier == Phone.id ? Safety.phone : app.localizedName ?? ""]
         if AX.trusted, let win = AX.element(AX.app(app.realPID), kAXFocusedWindowAttribute) {
             if let t: String = AX.attr(win, kAXTitleAttribute), !t.isEmpty { parts.append("“\(t)”") }
             if Browser.bundleIDs.contains(app.bundleIdentifier ?? ""), let u = webURL(in: win) { parts.append(u) }
@@ -48,14 +49,21 @@ struct Snapshot {
     var appName = ""
     var pid: pid_t = 0
     var windowTitle = ""
+    var task = ""
     var place = ""
     var elements: [ScreenElement] = []
     var imageDataURL: String?
     var menus: [String] = []
     /// Other windows you can see, front to back.
     var others: [(app: String, title: String, frame: CGRect)] = []
+    /// What else is open: apps, tabs, and what's playing.
+    var openApps: [String] = []
+    var openTabs: [OpenTab] = []
+    var playing: [String] = []
     /// The app describes little of itself (canvas apps, games): rely on the picture.
     var pictureOnly = false
+    /// The picture is only the iPhone's screen, not the whole display.
+    var phone = false
     var url: String? { place.components(separatedBy: " — ").last.flatMap { $0.hasPrefix("http") ? $0 : nil } }
     var displayFrame: CGRect = .zero   // global points of the captured display
     var pixelsPerPoint: CGFloat = 1     // image pixels per point
@@ -68,7 +76,21 @@ struct Snapshot {
     }
     func element(_ id: Int) -> ScreenElement? { elements.first { $0.id == id } }
 
+    /// For small models on this Mac. Positions cost more to read than everything else together, and an id is enough to click.
+    private var shortText: String {
+        var lines = ["Front app: \(appName)" + (windowTitle.isEmpty ? "" : " — window “\(windowTitle.prefix(70))”")]
+        if let url { lines.append("Page address: \(url.prefix(120))") }
+        let around = Situation.text(front: appName, apps: openApps, tabs: openTabs, playing: playing, short: true)
+        if !around.isEmpty { lines.append(around) }
+        if imageDataURL != nil { lines.append("Screenshot: \(Int(displayFrame.width * pixelsPerPoint))×\(Int(displayFrame.height * pixelsPerPoint)) px.") }
+        if !menus.isEmpty { lines.append("Its menus: " + menus.joined(separator: ", ")) }
+        lines.append(elements.isEmpty ? "No controls listed. Call look." : "Controls ([id] role “label”):")
+        for e in ShortList.pick(elements.map { ($0.role, $0.label) }, task: task, limit: 45).map({ elements[$0] }) { lines.append("[\(e.id)] \(e.role) “\(e.label.prefix(48))”") }
+        return lines.joined(separator: "\n")
+    }
+
     var text: String {
+        if Provider.current == .ollama { return shortText }
         var lines = ["Front app: \(appName)" + (windowTitle.isEmpty ? "" : " — window “\(windowTitle)”")]
         if let url { lines.append("Page address: \(url)") }
         if imageDataURL != nil {
@@ -81,6 +103,9 @@ struct Snapshot {
                 return "\(o.app)" + (o.title.isEmpty ? "" : " “\(o.title.prefix(50))”") + " @\(Int(a.x)),\(Int(a.y))–\(Int(b.x)),\(Int(b.y))"
             }.joined(separator: "; "))
         }
+        let around = Situation.text(front: appName, apps: openApps, tabs: openTabs, playing: playing)
+        if !around.isEmpty { lines.append(around) }
+        if phone { lines.append("That picture is the user's iPhone screen, nothing else. Everything you click, type or scroll now happens on the iPhone.") }
         if pictureOnly { lines.append("This app describes little of itself. Trust the screenshot: icons and canvas have no id, so aim with x,y (use zoom for small icons).") }
         if elements.isEmpty {
             lines.append("No controls listed; use x,y from the screenshot.")
@@ -96,13 +121,15 @@ struct Snapshot {
 }
 
 enum Perception {
-    static let maxImageWidth: CGFloat = 1600
+    /// Local models read a smaller picture much faster.
+    static var maxImageWidth: CGFloat { Provider.current == .ollama ? 1024 : 1600 }
 
     static func snapshot(withImage: Bool = true) async -> Snapshot {
         var snap = Snapshot()
         let front = NSWorkspace.shared.frontmostApplication
         snap.appName = front?.localizedName ?? "Unknown"
         snap.pid = front?.realPID ?? 0
+        if front?.bundleIdentifier == Phone.id, let f = Phone.frame() { return await phone(snap, f) }
         let windowFrame = AX.focusedWindowFrame()
         let display = displayFor(windowFrame)
         snap.displayFrame = CGDisplayBounds(display)
@@ -112,9 +139,11 @@ enum Perception {
             collectElements(pid: front?.realPID)
         }.value
         async let menusTask = Task.detached { Menus.titles() }.value
+        async let aroundTask = Task.detached(priority: .userInitiated) { withImage ? (Awareness.apps(), Awareness.tabs().map(\.info), Awareness.playing()) : ([], [], []) }.value
         if withImage { snap.imageDataURL = await capture(display: display, pixelsPerPoint: snap.pixelsPerPoint) }
         var (title, elements) = await elementsTask
         snap.menus = await menusTask
+        (snap.openApps, snap.openTabs, snap.playing) = await aroundTask
         snap.place = await Task.detached { Place.current() }.value
         snap.windowTitle = title
         snap.others = otherWindows(besides: front?.realPID, on: snap.displayFrame)
@@ -128,6 +157,22 @@ enum Perception {
             }
         }
         snap.elements = elements
+        return snap
+    }
+
+    /// Just the iPhone, close up: sharper to read and nothing else on your Mac goes along.
+    private static func phone(_ base: Snapshot, _ f: CGRect) async -> Snapshot {
+        var snap = base
+        snap.appName = Safety.phone; snap.windowTitle = ""; snap.place = Safety.phone
+        snap.phone = true; snap.pictureOnly = true
+        snap.displayFrame = f
+        snap.pixelsPerPoint = max(1, min(2, (Provider.current == .ollama ? 960 : 1300) / max(f.width, f.height)))
+        let d = Sight.display(at: f.center), scale = snap.pixelsPerPoint
+        async let seen = within(2.5) { await Sight.readScreen(d, region: f) }
+        snap.imageDataURL = (try? await Sight.picture(display: d, region: f, scale: scale)).flatMap { Sight.jpeg($0, quality: 0.75) }
+        for t in (await seen ?? []).prefix(110) {
+            snap.elements.append(ScreenElement(id: snap.elements.count + 1, role: "seen text", label: String(t.text.prefix(70)), frame: t.frame, element: nil))
+        }
         return snap
     }
 

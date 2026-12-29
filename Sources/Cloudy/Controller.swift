@@ -9,7 +9,6 @@ final class Controller {
     let skills: SkillStore
     /// The learned thing just done, so "no, wrong" can unlearn it.
     private var lastSkill: (skill: SkillStore.Skill, at: Date)?
-    private var lastHint = Date.distantPast
     let voice = Voice()
     lazy var instant = InstantRunner(state: state)
     lazy var toolbox = Toolbox(state: state, memory: memory, instant: instant)
@@ -21,7 +20,7 @@ final class Controller {
     private var early: (text: String, gate: Gate, start: Date)?
     var earlyStart: Bool { UserDefaults.standard.object(forKey: "earlyStart") as? Bool ?? true }
 
-    var requireWake: Bool { UserDefaults.standard.object(forKey: "requireWake") as? Bool ?? true }
+    var requireWake: Bool { UserDefaults.standard.object(forKey: "requireWake") as? Bool ?? false }
 
     var brain: Brain {
         let p = Provider.current
@@ -34,21 +33,30 @@ final class Controller {
         self.state = state
         memory = MemoryStore(directory: CodexInstaller.supportDir)
         skills = SkillStore(directory: CodexInstaller.supportDir)
+        LocalAI.shared.onWaking = { [weak self] in if self?.state.phase == .working { self?.state.step = "Waking up the AI on your Mac" } }
         voice.onPartial = { [weak self] t in self?.heard(t) }
         voice.onUtterance = { [weak self] t in self?.handle(t, typed: false) }
         voice.onPause = { [weak self] t in self?.paused(t) }
         voice.onLevel = { [weak self] l in self?.state.micLevel = l }
-        voice.onError = { [weak self] e in self?.state.brainStatus = e; Log.write("voice: \(e)") }
+        voice.onError = { [weak self] e in
+            guard let self else { return }
+            state.brainStatus = e
+            if !e.isEmpty { Log.write("voice: \(e)") }
+            // Never sit there looking ready while deaf.
+            if !Voice.authorized { state.showProblem("I can't hear you yet. Allow the microphone") }
+        }
     }
 
     func start() {
+        Log.trim()
         AppIndex.shared.refresh()
         // Warm up the accessibility paths so the very first command is as fast as the rest.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { _ = AXFind.dockIcon(for: "Finder"); _ = AX.focusedWindowFrame() }
         Sight.warmUp()
         let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
         if state.listeningEnabled, !locked { voice.start() }
-        Task { if Provider.current == .chatgpt { await codex.prepare() } else { state.brainStatus = "Ready"; state.signedIn = true } }
+        if UserDefaults.standard.string(forKey: "provider").flatMap(Provider.init(rawValue:))?.needsKey == true, Provider.current == .chatgpt { UserDefaults.standard.set(Provider.chatgpt.rawValue, forKey: "provider") }
+        Task { if Provider.current == .chatgpt { await codex.prepare() } else { state.brainStatus = "Ready"; state.signedIn = true; await brain.prepare() } }
     }
 
     func setListening(_ on: Bool) {
@@ -73,7 +81,7 @@ final class Controller {
         guard [.idle, .hearing, .done, .problem, .muted].contains(state.phase) else { return }
         // Only show the live transcript if it's addressed to us or looks like a command.
         let (woke, _) = Wake.split(t)
-        if woke || IntentParser.isScreenCommand(t) || (inFollowUp && IntentParser.looksLikeRequest(t)) {
+        if woke || IntentParser.isScreenCommand(t) || (!requireWake && IntentParser.isRequest(t)) || (inFollowUp && IntentParser.looksLikeRequest(t)) {
             state.transcript = ""
             state.phase = .hearing
             state.cursorMood = .listen
@@ -83,9 +91,12 @@ final class Controller {
     /// You paused mid-sentence: start the AI looking and thinking now, but hold every action
     /// until the sentence is final. If you keep talking, the early run is dropped.
     private func paused(_ raw: String) {
-        guard earlyStart, [.idle, .hearing, .done, .problem].contains(state.phase) else { return }
+        guard earlyStart, !StepAside.needed, [.idle, .hearing, .done, .problem].contains(state.phase) else { return }
         let (woke, heard) = Wake.split(raw)
         let text = inContext(heard)
+        // Bringing up the iPhone takes the screen over: wait for the whole sentence.
+        if PhoneCommand.mentionsPhone(text) || PhoneCommand.parse(text, inFront: Phone.isFront) != nil { return }
+        if IntentParser.headStart(text).map({ knows($0.first) }) == true { return }
         if let intents = IntentParser.parse(text) {
             // "Open my notifications" isn't an app: get the AI going while we look for it on screen.
             guard intents.count == 1, case .openApp(let name) = intents[0], AppIndex.shared.running(name) == nil,
@@ -112,17 +123,24 @@ final class Controller {
     }
 
     /// A conversation: for 45 s after any command, follow-ups ("send it", "paste the text") need no “Cloudy”.
-    /// Said to Cloudy: by name, or (right after a command) something that sounds like a request. Room talk isn't.
+    /// Said to Cloudy: anything that sounds like a request, at any time, with or without its name. Room talk isn't.
+    /// With “Only when I say Cloudy” on, longer tasks need the name (or to follow a command).
     private func isForUs(_ text: String, woke: Bool) -> Bool {
-        if woke || !requireWake { return text.split(separator: " ").count >= 2 }
+        if woke { return text.split(separator: " ").count >= 2 }
         // "Click create new", "make a new canvas": clearly for the computer, at any time.
         if IntentParser.isScreenCommand(text) { return true }
-        return inFollowUp && IntentParser.looksLikeRequest(text)
+        let said = PhoneCommand.withoutPlace(text)
+        return (!requireWake && IntentParser.isRequest(said)) || (inFollowUp && IntentParser.looksLikeRequest(said))
     }
+
+    /// Doing something, or just did: not a moment to restart.
+    var isWorking: Bool { agentTask != nil && state.taskStart != nil || Date().timeIntervalSince(lastTaskEnded) < 120 }
 
     private var inFollowUp: Bool { Date().timeIntervalSince(lastTaskEnded) < 45 }
 
     // MARK: - Handling
+
+    private var steppedAside = false
 
     func handle(_ raw: String, typed: Bool) {
         let (woke, heard) = Wake.split(raw)
@@ -163,6 +181,24 @@ final class Controller {
             stopEverything(); return
         }
 
+        // Our own window is in front: go back to the app you were using, then do it there.
+        if StepAside.needed, !steppedAside, typed || IntentParser.parse(text) != nil || PhoneCommand.mentionsPhone(text) || isForUs(text, woke: woke) {
+            Task { await StepAside.go(); steppedAside = true; handle(raw, typed: typed); steppedAside = false }
+            return
+        }
+
+        // Your iPhone: simple things straight away, the rest with the AI looking at its screen.
+        let onPhone = PhoneCommand.mentionsPhone(text)
+        if let c = PhoneCommand.parse(text, inFront: Phone.isFront) {
+            if state.phase == .working { cancelAgent() }
+            runPhone(c, said: text); return
+        }
+        if onPhone, typed || isForUs(text, woke: woke) || IntentParser.parse(text) != nil { if state.phase == .working { cancelAgent() }; runAgent(text); return }
+        if Phone.isFront, let intents = IntentParser.parse(text), intents.contains(where: PhoneCommand.needsLook), text.range(of: "on my mac", options: .caseInsensitive) == nil {
+            if state.phase == .working { cancelAgent() }
+            runAgent(text); return
+        }
+
         // "No, wrong one" right after something learned: unlearn it.
         if let l = lastSkill, Date().timeIntervalSince(l.at) < 20, Answer.of(lower) == .no || ["wrong", "wrong one", "not that", "not that one", "undo", "undo that"].contains(lower) {
             skills.forget(l.skill); lastSkill = nil
@@ -180,8 +216,18 @@ final class Controller {
             }
         }
 
-        if let intents = IntentParser.parse(text) {
+        // "Search for Honda Civic and play the first one" while YouTube is in front.
+        let watching = Browser.frontmostIsBrowser && Place.current().contains("https://www.youtube.com")
+        if watching, let v = VideoRequest.parse(text, onYouTube: true) {
+            if state.phase == .working { cancelAgent() }
+            runInstant(v, said: text)
+            return
+        }
+        if var intents = IntentParser.parse(text) {
             if intents == [.stop] { stopEverything(); return }
+            // "Search for Honda Civic" while you're on YouTube: search there.
+            if intents.count == 1, case .search(let q) = intents[0], lower.hasPrefix("search"), !IntentParser.namesTheWeb(lower), Browser.frontmostIsBrowser,
+               let page = Place.current().components(separatedBy: " — ").last, page.hasPrefix("http"), let there = IntentParser.searchURL(onSite: page, q) { intents = [.openURL(there)] }
             // You've moved on: a new command cancels an AI task that's still running.
             if state.phase == .working { cancelAgent() }
             runInstant(intents, said: text)
@@ -200,14 +246,16 @@ final class Controller {
 
         guard typed || isForUs(text, woke: woke) else {
             if state.phase == .hearing { returnToIdle() }
-            // It sounded like a request but wasn't clearly for Cloudy: say so instead of silently ignoring it.
-            if IntentParser.looksLikeRequest(text), Date().timeIntervalSince(lastHint) > 90, [.idle, .done].contains(state.phase) {
-                lastHint = Date()
-                state.showProblem("For me? Start with “Cloudy”")
-            }
             return
         }
+        // "Go to Gmail and find the invoice": Gmail opens now, the AI only does the rest.
+        if let h = IntentParser.headStart(text), knows(h.first) { runInstant(h.first, said: text, then: h.rest); return }
         runAgent(text)
+    }
+
+    /// Every app named here is really on this Mac (or is a website), so the quick steps can't go wrong.
+    private func knows(_ steps: [Intent]) -> Bool {
+        steps.allSatisfy { if case .openApp(let n) = $0 { return AppIndex.shared.running(n) != nil || AppIndex.shared.findExact(n) != nil || IntentParser.siteURL(n) != nil } else { return true } }
     }
 
     private func returnToIdle() {
@@ -263,6 +311,47 @@ final class Controller {
         }
     }
 
+    // MARK: - iPhone
+
+    private func runPhone(_ c: PhoneCommand, said: String) {
+        dropEarly()
+        let t0 = Date()
+        showWorking(said)
+        toolbox.gate = nil
+        agentTask = Task {
+            toolbox.startTrace()
+            let r: ToolResult, label: String
+            var still = false
+            switch c {
+            case .show: r = await toolbox.phone("show", ""); label = "Your iPhone"
+            case .home: r = await toolbox.phone("home", ""); label = "Home Screen"
+            case .switcher: r = await toolbox.phone("app_switcher", ""); label = "App Switcher"
+            case .open(let n): r = await toolbox.phone("open_app", n); label = "Opened \(n.capitalized)"
+            case .scroll(let s):
+                if let problem = Phone.isFront ? nil : await Phone.show() { r = ToolResult(text: problem, success: false, finished: problem) }
+                else {
+                    state.step = s.label
+                    var moved = false
+                    for _ in 0..<(s.amount == .continuous ? 60 : s.times) where !Task.isCancelled && Phone.isFront {
+                        guard await Phone.scroll(s.direction.rawValue, amount: s.amount == .continuous ? "little" : s.amount.rawValue, at: nil) else { break }
+                        moved = true
+                        if s.amount == .continuous { try? await Task.sleep(for: .milliseconds(900)) }
+                    }
+                    r = ToolResult(text: s.label)
+                    if !moved { still = true }
+                }
+                label = still ? "It won’t scroll any further" : s.label
+            }
+            guard !Task.isCancelled else { return }
+            Log.write(String(format: "iPhone “%@” → %@ in %.0f ms", said, r.success ? "done" : r.text.components(separatedBy: "\n")[0], Date().timeIntervalSince(t0) * 1000))
+            // The app wasn't found by name: let the AI look at the search results.
+            if !r.success, r.finished == nil { runAgent(said); return }
+            lastTaskEnded = Date(); state.taskStart = nil
+            if r.success { state.flashDone(label) } else { state.showProblem(r.finished ?? r.text) }
+            memory.log(.init(request: said, outcome: r.success ? label : r.text, seconds: Date().timeIntervalSince(t0), place: Safety.phone))
+        }
+    }
+
     // MARK: - Instant
 
     /// The last instant command, so "put it to a hundred" after "volume up" still means the volume.
@@ -272,7 +361,7 @@ final class Controller {
         return IntentParser.continuing(text, after: l.intent)
     }
 
-    func runInstant(_ intents: [Intent], said: String) {
+    func runInstant(_ intents: [Intent], said: String, then rest: String? = nil) {
         lastIntent = intents.last.map { ($0, Date()) }
         let t0 = Date()
         let place = Task.detached { Place.current() }
@@ -298,6 +387,15 @@ final class Controller {
                 return
             }
             self.dropEarly()
+            if out.ok, let rest {
+                self.showWorking(said)
+                self.agentTask = Task {
+                    await Sight.settle(least: 0.5, most: 2.5)
+                    guard !Task.isCancelled else { return }
+                    if let next = IntentParser.parse(rest) { self.runInstant(next, said: rest) } else { self.runAgent(rest, whole: said) }
+                }
+                return
+            }
             self.lastTaskEnded = Date()
             if out.ok { self.state.flashDone(out.label) } else { self.state.showProblem(out.label) }
             Task { self.memory.log(.init(request: said, outcome: out.label, seconds: Date().timeIntervalSince(t0), place: await place.value)) }
@@ -315,8 +413,30 @@ final class Controller {
         state.cursorMood = .think
     }
 
+    /// The AI must never leave you waiting without a word: say it's still busy, then say it isn't answering.
+    private func watchForSilence(_ text: String, _ start: Date) -> Task<Void, Never> {
+        let local = Provider.current == .ollama
+        return Task { [weak self] in
+            // Something was done on screen: it's working, however long it takes.
+            @MainActor func quiet() -> Bool { guard let self, !Task.isCancelled else { return false }; return self.toolbox.taskStart == start }
+            try? await Task.sleep(for: .seconds(12))
+            guard quiet() else { return }
+            if self?.state.phase == .working { self?.state.step = "Still thinking" }
+            try? await Task.sleep(for: .seconds(local ? 170 : TaskParts.isLong(text) ? 78 : 33))
+            guard quiet(), let self else { return }
+            Log.write("agent: no answer, giving up")
+            brain.cancel()
+            agentTask?.cancel(); agentTask = nil
+            lastTaskEnded = Date(); state.taskStart = nil
+            guard state.phase == .working else { return }
+            state.showProblem(local ? "The AI on your Mac isn't answering. Try a lighter one in Settings" : "The AI isn't answering. Check your internet and try again")
+            memory.log(.init(request: text, outcome: "No answer from the AI", seconds: Date().timeIntervalSince(start), place: Place.current()))
+        }
+    }
+
     /// With a gate, the run starts quietly (you're still talking) and acts only once the gate opens.
-    func runAgent(_ text: String, gate: Gate? = nil) {
+    /// `whole`: the full request, when its first steps are already done and `text` is what's left.
+    func runAgent(_ text: String, gate: Gate? = nil, whole: String? = nil) {
         agentTask?.cancel()
         // Without Screen Recording it would be working blind: ask for it instead.
         guard Sight.allowed else {
@@ -328,7 +448,18 @@ final class Controller {
         toolbox.gate = gate
         let start = Date()
         agentTask = Task {
-            let snap = await Perception.snapshot()
+            // Go to the iPhone first, so the AI's very first look is at the right screen.
+            if gate == nil, PhoneCommand.mentionsPhone(text), !Phone.isFront {
+                state.step = "Opening your iPhone"
+                if let problem = await Phone.show() {
+                    guard !Task.isCancelled else { return }
+                    lastTaskEnded = Date(); state.taskStart = nil
+                    state.showProblem(problem); return
+                }
+                state.step = "Looking"
+            }
+            var snap = await Perception.snapshot()
+            snap.task = text; toolbox.task = text
             guard !Task.isCancelled else { return }
             Log.write(String(format: "agent: snapshot %.0f ms, %d controls", Date().timeIntervalSince(start) * 1000, snap.elements.count))
             toolbox.snapshot = snap
@@ -338,6 +469,8 @@ final class Controller {
             let guide = AppGuide.text(app: snap.appName, url: snap.url).map { "How this app works (advice; the screen decides):\n" + $0 } ?? ""
             let place = snap.place
             if gate == nil { state.step = "Thinking" }
+            let watch = watchForSilence(text, start)
+            defer { watch.cancel() }
             let facts = memory.relevant(to: text + " " + skillPlace.replacingOccurrences(of: ".", with: " ")).map(\.text)
             // Short-term memory: what you asked in the last 10 minutes, so “close it” / “that one” make sense.
             // What you copied, when the request is about it ("paste it", "send the text").
@@ -346,7 +479,7 @@ final class Controller {
                 .map { "\(Self.ago($0.at))" + ($0.place.map { " (was in \($0))" } ?? "") + ": “\($0.request)” → \($0.outcome.prefix(80))" }
             let answer = toolbox.lastAnswer.flatMap { Date().timeIntervalSince($0.at) < 300 ? "The last answer you showed: “\($0.text.prefix(600))”" : nil } ?? ""
             do {
-                let (msg, question) = try await brain.run(task: text, context: [AgentPrompt.context(memory: facts, recent: Array(recent)), guide, clip, answer].filter { !$0.isEmpty }.joined(separator: "\n\n"), snapshot: snap, toolbox: toolbox)
+                let (msg, question) = try await brain.run(task: text, context: [AgentPrompt.context(memory: facts, recent: Array(recent)), guide, clip, answer, whole.map { "The whole request was: “\($0)”. Everything before the task below is already done, and its result is on the screen. Don't do it again." } ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n"), snapshot: snap, toolbox: toolbox)
                 if let gate, !(await gate.wait()) { return }
                 guard !Task.isCancelled else { return }
                 lastTaskEnded = Date()
@@ -361,6 +494,8 @@ final class Controller {
                 guard !Task.isCancelled else { return }
                 Log.write("agent error: \(error)")
                 state.showProblem(error.localizedDescription)
+                // It can't think at all until this is set up: go straight to where you do that.
+                if Provider.current == .chatgpt, !state.signedIn { NotificationCenter.default.post(name: .openSettings, object: "brain") }
                 memory.log(.init(request: text, outcome: "Error: \(error.localizedDescription)", seconds: Date().timeIntervalSince(start), place: place))
             }
             state.taskStart = nil
@@ -414,6 +549,7 @@ final class Controller {
     func stopEverything() {
         dropEarly()
         Scroller.shared.stop()
+        instant.finding?.cancel()
         brain.cancel()
         agentTask?.cancel(); agentTask = nil
         state.confirmHandler?(false)

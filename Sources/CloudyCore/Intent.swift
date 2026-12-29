@@ -15,6 +15,8 @@ public enum Intent: Equatable, Sendable {
     case reload
     case openURL(String)
     case search(String)
+    /// Finds it on YouTube and plays the first result.
+    case playVideo(String)
     case zoomIn
     case zoomOut
     case find(String?)
@@ -82,6 +84,7 @@ public enum Intent: Equatable, Sendable {
         case .reload: return "Reloaded"
         case .openURL(let u): return "Opened \(u)"
         case .search(let q): return "Searched “\(q)”"
+        case .playVideo(let q): return "Playing \(q)"
         case .zoomIn: return "Zoomed in"
         case .zoomOut: return "Zoomed out"
         case .find: return "Find"
