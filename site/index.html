@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Cloudy for Mac</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Cloudy is a free, open-source voice assistant for your Mac. Say what you want and it clicks, types, scrolls and draws for you, in any app.">
+<meta name="description" content="Cloudy is a free, open-source voice assistant for your Mac. Say what you want and it clicks, types, scrolls and draws for you, in almost any app.">
 <meta name="theme-color" content="#a9d8ff">
 <meta property="og:title" content="Cloudy. Say it, and your Mac does it.">
 <meta property="og:description" content="A free, open-source alternative to OpenAI Skydive.">
@@ -40,10 +40,15 @@
   <img class="cl h2" data-drift=".32,.06" src="cloud-a.webp" alt="" width="1000" height="498">
   <div class="words" id="words">
     <h1>Say it, and your Mac does it.</h1>
-    <p>Cloudy is a free voice assistant that clicks, types, scrolls and draws for you, in any app. An open-source alternative to OpenAI Skydive.</p>
+    <p>Cloudy is a free voice assistant that clicks, types, scrolls and draws for you, in almost any app. An open-source alternative to OpenAI Skydive.</p>
     <a class="btn" href="download/Cloudy.dmg" data-download>Download for Mac</a>
-    <small>Free. macOS 26 or later, on Apple silicon.</small>
+    <small>Free. macOS 26 or later, on Apple silicon. Early version, English only for now.</small>
   </div>
+
+  <figure class="film" id="film">
+    <div class="frame"><video id="trailer" src="trailer.mp4" poster="trailer.jpg" width="1920" height="1080" controls playsinline preload="none" aria-label="Cloudy trailer, 40 seconds, with sound"></video></div>
+    <figcaption>The trailer is animated. The recordings below are the real app.</figcaption>
+  </figure>
 
   <div class="stage" id="stage">
     <div class="mac" id="mac">
@@ -65,20 +70,20 @@
 </section>
 
 <section class="how-it" id="how">
-  <h2>It sees your whole screen, so it works in any app.</h2>
+  <h2>It sees your whole screen, so it works in almost any app.</h2>
   <div class="trip" id="trip">
     <svg class="trail" aria-hidden="true"><g></g></svg>
     <svg class="fly" aria-hidden="true"><use href="#cloudy"/></svg><svg class="fly" aria-hidden="true"><use href="#cloudy"/></svg>
     <article class="g"><div class="pic"><img src="step-say.webp" alt="Cloudy’s bar at the top of the screen, saying Listening" width="800" height="560" loading="lazy"></div><div class="t"><h3>You say it</h3><p>Talk the way you normally would. It’s always listening until you pause it.</p></div></article>
     <article class="g"><div class="pic"><img src="step-find.webp" alt="Cloudy’s pointer clicking Records in a list of links" width="800" height="560" loading="lazy"></div><div class="t"><h3>It finds it</h3><p>It looks at your screen, finds the right thing and clicks it for you.</p></div></article>
-    <article class="g"><div class="pic"><img src="step-done.webp" alt="A finished drawing, with a green tick and “Drew a smiling cloud and sun.”" width="800" height="560" loading="lazy"></div><div class="t"><h3>It’s done</h3><p>You get a short answer at the top of the screen. If something didn’t work, it tells you.</p></div></article>
+    <article class="g"><div class="pic"><img src="step-done.webp" alt="A finished drawing, with a green tick and “Drew a smiling cloud and sun.”" width="800" height="560" loading="lazy"></div><div class="t"><h3>It’s done</h3><p>You get a short answer at the top of the screen, and you can carry on talking.</p></div></article>
   </div>
 </section>
 
 <section class="things" aria-labelledby="things">
   <h2 id="things">A few things to say.</h2>
   <ul class="row" data-slide="-1"><li>Open YouTube</li><li>Go to tab three</li><li>Scroll down slowly</li><li>Set the volume to 40</li><li>Take a screenshot</li><li>What’s the weather?</li></ul>
-  <ul class="row" data-slide="1"><li>Play the first video</li><li>Turn on dark mode</li><li>Draw a smiling cloud</li><li>Search for flights to Rome</li><li>Reply saying I’m on my way</li><li>Go back</li></ul>
+  <ul class="row" data-slide="1"><li>Play the first video</li><li>Turn on dark mode</li><li>Draw a smiling cloud</li><li>Search for flights to Rome</li><li>Reply saying I’m on my way</li><li>Open YouTube and play some lofi</li></ul>
 </section>
 
 <section class="band speed" id="speed">
@@ -90,10 +95,12 @@
 <section class="band feats">
   <h2>Built to be left on all day.</h2>
   <div class="bento">
-    <article class="f any"><h3>Any app, not just the browser</h3><p>Cloudy reads the menus of the app in front of you, so you can say any of them. In Illustrator that’s 1,379 commands.</p><div class="apps" aria-label="Apps it has been tested in"><span>Illustrator</span><span>Chrome</span><span>Finder</span><span>Discord</span><span>Reddit</span><span>Instagram</span><span>YouTube</span></div></article>
-    <article class="f safe"><h3>It asks before it sends</h3><p>Messages, posts, payments and deleting all wait for your yes. You can say that too.</p><img src="ask.webp" alt="Cloudy asking “Send this email to Dana?” with Cancel and Allow buttons, and “Say Allow or Cancel” underneath" width="800" height="344" loading="lazy"></article>
-    <article class="f voice"><h3>Your voice stays on your Mac</h3><p>Speech is turned into text on the Mac itself. When the AI needs to look, the screenshot goes only to the AI you picked.</p><div class="wave" id="wave" aria-hidden="true"></div></article>
-    <article class="f brain"><h3>Use the AI you already have</h3><p>Sign in with ChatGPT, paste your own key, or run a model on your Mac for free.</p><ul><li>ChatGPT</li><li>OpenAI</li><li>Anthropic</li><li>Gemini</li><li>OpenRouter</li><li>Ollama</li></ul></article>
+    <article class="f whole"><h3>Say the whole thing at once</h3><p>Cloudy works out the steps and does them one after another.</p><p class="quote">“Find USB-C cables on Amazon and open the cheapest one.”</p></article>
+    <article class="f open"><h3>It knows what’s already open</h3><p>Your apps, your tabs and what’s playing. Ask for something that’s open and it goes there, instead of opening it again.</p><p class="quote">“Go to my Spotify tab.”</p></article>
+    <article class="f any"><h3>Not just the browser</h3><p>Cloudy reads the menus of the app in front of you, so you can say any of them. In Illustrator that’s 1,379 commands.</p><div class="apps" aria-label="Apps it has been tested in"><span>Illustrator</span><span>Chrome</span><span>Finder</span><span>Discord</span><span>Reddit</span><span>Instagram</span><span>YouTube</span></div></article>
+    <article class="f safe"><h3>It asks before it sends</h3><p>Cloudy is set to check with you before it sends, posts, buys or deletes. Answer out loud or with a click.</p><img src="ask.webp" alt="Cloudy asking “Send this email to Dana?” with Cancel and Allow buttons, and “Say Allow or Cancel” underneath" width="800" height="344" loading="lazy"></article>
+    <article class="f voice"><h3>Your voice stays on your Mac</h3><p>Speech is turned into text on the Mac itself. When the AI needs to look, your screen goes only to the AI you picked.</p><div class="wave" id="wave" aria-hidden="true"></div></article>
+    <article class="f brain"><h3>Use the AI you already have</h3><p>Sign in with ChatGPT, and a free account works too. Or paste your own key, or run a model on your Mac for free.</p><ul><li>ChatGPT</li><li>OpenAI</li><li>Anthropic</li><li>Gemini</li><li>OpenRouter</li><li>Ollama</li></ul></article>
   </div>
 </section>
 
@@ -117,18 +124,20 @@
   <h2>Skydive starts at $100 a month. Cloudy is free.</h2>
   <div class="duel" id="duel" role="table" aria-label="Cloudy compared with OpenAI Skydive"></div>
   <p class="verdict">Same idea, without paying $1,200 a year or counting your hours.</p>
-  <small>Checked on 23 December 2026 on OpenAI’s <a href="https://openai.com/index/meet-skydive">Skydive page</a>, <a href="https://help.openai.com/articles/20001745">help page</a> and <a href="https://chatgpt.com/pricing">prices</a>. Hours are OpenAI’s own estimate if you spend a whole Pro allowance on Skydive. Business Premium seats include it too. Until 2 January 2027, ChatGPT Plus members outside Europe and the UK can try Skydive free for up to 60 minutes a week.</small>
+  <small>Checked on 30 December 2026 on OpenAI’s <a href="https://openai.com/index/meet-skydive">Skydive page</a>, <a href="https://help.openai.com/articles/20001745">help page</a> and <a href="https://chatgpt.com/pricing">prices</a>. Hours are OpenAI’s own estimate if you spend a whole Pro allowance on Skydive. Business Premium seats include it too. Until 2 January 2027, ChatGPT Plus members outside Europe and the UK can try Skydive free for up to 60 minutes a week.</small>
 </section>
 
 <section class="band ask-us" id="questions">
   <h2>Good to know.</h2>
   <div>
-    <details open><summary>Is it really free?</summary><p>Yes. Cloudy costs nothing. If you sign in with ChatGPT, the bigger tasks use your plan’s allowance. With your own key, you pay that provider. With a local model, it’s free. Everyday commands never use the AI, so they keep working even when your plan runs out.</p></details>
-    <details><summary>Can it run without the internet?</summary><p>Yes, with a local model through Ollama. Cloudy looks at your Mac and suggests the free models that suit it, leaving memory for your other apps. It’s private. Smaller models are best at simple requests like “open the article about parachutes”; a Mac with more memory can run much stronger ones. Everyday commands work offline either way.</p></details>
+    <details open><summary>Is it really free?</summary><p>Yes. Cloudy costs nothing. If you sign in with ChatGPT, the bigger tasks use your plan’s allowance. A free ChatGPT account works too, with a smaller one. With your own key, you pay that provider. With a local model, it’s free. Everyday commands never use the AI, so they keep working even when your plan runs out.</p></details>
+    <details><summary>Does it always get it right?</summary><p>No. This is an early version. Everyday commands are dependable, but with bigger tasks it can misread a screen or miss a step, so keep an eye on it. It asks before it sends, posts, buys or deletes, though it may not catch every case.</p></details>
+    <details><summary>Can it run without the internet?</summary><p>Yes, with a local model through Ollama. Cloudy looks at your Mac and suggests the free models that suit it, leaving memory for your other apps. It’s private. Smaller models are best at simple requests like “open the article about parachutes”; a Mac with more memory can run stronger ones, which we haven’t tested ourselves yet. Local models are slower than ChatGPT. Everyday commands work offline either way.</p></details>
     <details><summary>Why does my Mac warn me when I open it?</summary><p>Apple charges $99 a year to remove that warning, and this is a free project. The first time, open System Settings, then Privacy &amp; Security, and press Open Anyway. You only do it once.</p></details>
     <details><summary>What does it need permission for?</summary><p>Microphone and Speech Recognition, to hear you. Accessibility, to click and type. Screen Recording, to see what’s on screen. The app walks you through all four.</p></details>
     <details><summary>How do I stop it?</summary><p>Press Esc twice and it stops right away. The bar at the top also has a pause button, for when you don’t want it to listen.</p></details>
-    <details><summary>Which Macs does it run on?</summary><p>Any Mac with Apple silicon on macOS 26 or later. There’s no Windows version yet.</p></details>
+    <details><summary>Which Macs does it run on?</summary><p>Any Mac with Apple silicon on macOS 26 or later. There’s no Windows version yet, and it understands English only for now.</p></details>
+    <details><summary>How do I get updates?</summary><p>Since version 0.2.0, Cloudy checks for new versions by itself. If you have 0.1.0, download it once more from here.</p></details>
   </div>
 </section>
 
@@ -150,7 +159,7 @@
   <footer>
     <a class="logo" href="#top"><svg class="mark" aria-hidden="true"><use href="#cloudy"/></svg>Cloudy</a>
     <nav aria-label="Footer"><a href="#how">How it works</a><a href="#speed">Speed</a><a href="#compare">Compare</a><a href="#questions">Questions</a><a data-github hidden>Source on GitHub</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
-    <p>Free and open source, under the MIT licence. Not affiliated with OpenAI. Skydive is OpenAI’s product.</p>
+    <p>Free and open source, under the MIT licence. Not affiliated with OpenAI. Skydive is OpenAI’s product. The laptop in the trailer is “<a href="https://sketchfab.com/3d-models/macbook-pro-proled-xdr-3e67c4dc4c124d94a33489f844584d08">MacBook Pro PROLED XDR</a>” by Ranguel, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>, animated by us.</p>
   </footer>
 </section>
 </main>

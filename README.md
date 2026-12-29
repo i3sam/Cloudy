@@ -4,9 +4,9 @@
 
 <p align="center">Control your Mac with your voice. Free and open source.</p>
 
-Say what you want and Cloudy clicks, types, scrolls and draws for you, in any app. It is an open-source alternative to OpenAI Skydive.
+Say what you want and Cloudy clicks, types, scrolls and draws for you, in almost any app. It is an open-source alternative to OpenAI Skydive.
 
-This is an early version, so expect rough edges.
+This is an early version, so expect rough edges. It understands English only for now.
 
 <p align="center"><a href="https://github.com/i3sam/Cloudy/raw/main/site/download/Cloudy.dmg"><b>Download for Mac</b></a><br>Free. macOS 26 or later, on Apple silicon.</p>
 
@@ -32,6 +32,8 @@ These are recordings of the real app at normal speed. The commands were fed in a
 
 - **Hands-free.** Say "Hey Cloudy" and keep talking. No keys to hold.
 - **Instant everyday commands.** Tabs, scrolling, apps, volume and typing run on your Mac without waiting for an AI.
+- **Whole tasks in one sentence.** "Find USB-C cables on Amazon and open the cheapest one." It works out the steps itself.
+- **Knows what's open.** It sees your apps, tabs and what's playing, and goes to what you already have.
 - **Works by sight.** For bigger tasks it looks at the screen, so it isn't tied to one browser or app.
 - **Asks first.** It checks with you before sending a message or quitting an app. Answer by voice or with a click.
 - **Its own pointer.** Where an app allows it, Cloudy clicks without moving your cursor.
@@ -51,9 +53,9 @@ These are recordings of the real app at normal speed. The commands were fed in a
 
 | Option | What you need |
 | --- | --- |
-| ChatGPT | Sign in with your ChatGPT account |
+| ChatGPT | Sign in with your ChatGPT account. A free one works too |
 | OpenAI, Anthropic, Gemini, OpenRouter | Your own API key, kept in the macOS Keychain |
-| Ollama | Nothing leaves your Mac. Cloudy looks at your Mac and suggests the free models that suit it, leaving memory for your other apps. Small ones are best at simple requests; a Mac with more memory can run much stronger ones |
+| Ollama | Nothing leaves your Mac. Cloudy looks at your Mac and suggests the free models that suit it, leaving memory for your other apps. Small ones are best at simple requests; a Mac with more memory can run stronger ones, not yet tested by us |
 
 <p align="center">
 <img src="docs/choose-ai.png" width="49%" alt="Setup: sign in with ChatGPT, use an API key, or run on this Mac">

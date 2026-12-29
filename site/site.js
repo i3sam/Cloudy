@@ -44,7 +44,7 @@ chips.innerHTML = clips.map(([, name], i) => `<button type="button" aria-pressed
 const tabsFor = $$("button", chips);
 let current = 0, cue = -1, touched = false, inView = false;
 const speak = (text) => { line.innerHTML = `“${text}”`.split(" ").map((w, i) => `<b style="animation-delay:${i * 90}ms">${w} </b>`).join(""); };
-const roll = () => { if (inView && !document.hidden && (!still || touched)) clip.play().catch(() => { clip.controls = true; }); };
+const roll = () => { const f = $("#trailer"); if (f && !f.paused) return; if (inView && !document.hidden && (!still || touched)) clip.play().catch(() => { clip.controls = true; }); };
 function show(i) {
   current = i; cue = -1;
   const [file, name, cues] = clips[i];
@@ -64,6 +64,10 @@ const follow = () => {
   if (text) { if (n) speak(text); play("hear"); } else play("done");
 };
 clip.controls = still;
+// The trailer has its own sound: nothing else plays over it.
+const film = $("#trailer");
+film.addEventListener("play", () => clip.pause());
+for (const e of ["pause", "ended"]) film.addEventListener(e, () => roll());
 clip.addEventListener("timeupdate", follow);
 clip.addEventListener("ended", () => { if (still) return; setTimeout(() => { if (clip.ended) show((current + 1) % clips.length); }, 900); });
 clip.addEventListener("click", () => { if (still || clip.controls) return; clip.paused ? roll() : clip.pause(); });
