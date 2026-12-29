@@ -32,6 +32,34 @@ paintSound();
 $$("[data-download]").forEach((a) => a.addEventListener("click", () => play("download")));
 $$("summary").forEach((s) => s.addEventListener("click", () => play(s.parentNode.open ? "close" : "open")));
 
+// ---- Star buttons: they fill when you reach them and throw little stars when pressed
+const sparks = (x, y, n, far) => {
+  if (still) return;
+  for (let i = 0; i < n; i++) {
+    const s = $("[data-star] .st").cloneNode(true), turn = i / n * 2 * Math.PI + Math.random() * .5, d = far * (.55 + Math.random() * .6), size = .5 + Math.random() * .8;
+    s.setAttribute("class", "spark"); document.body.append(s);
+    const at = (k, drop, z, r) => `translate(${x + Math.cos(turn) * d * k}px, ${y + Math.sin(turn) * d * k + drop}px) scale(${z}) rotate(${r}deg)`;
+    s.animate([{ transform: at(.1, 0, 0, 0), opacity: 1, easing: "cubic-bezier(.15,.7,.3,1)" }, { transform: at(.9, 0, size, 120), opacity: 1, offset: .5, easing: "ease-in" }, { transform: at(1, 60, size * .3, 230), opacity: 0 }], 950 + Math.random() * 450).onfinish = () => s.remove();
+  }
+};
+$$("[data-star]").forEach((a) => {
+  const big = a.className === "bigstar", mid = () => { const r = $(".st", a).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  a.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") sparks(...mid(), big ? 9 : 5, big ? 190 : 44); });
+  a.addEventListener("click", () => {
+    a.classList.add("lit"); play("check", { i: 4 }); sparks(...mid(), big ? 26 : 16, big ? 300 : 110);
+    clearTimeout(a.back);
+    const t = $("span", a);
+    if (t && !a.closest(".nav")) t.textContent = "Thank you!";
+    a.back = setTimeout(() => { a.classList.remove("lit"); if (t && !a.closest(".nav")) t.textContent = "Star on GitHub"; }, 3000);
+  });
+});
+// The big one leans towards the pointer.
+const bigstar = $(".bigstar");
+if (!still && matchMedia("(pointer: fine)").matches) $("#star").addEventListener("pointermove", (e) => {
+  const r = $("#star").getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+  bigstar.style.transform = `perspective(700px) rotateY(${x * 44}deg) rotateX(${-y * 34}deg) rotate(${x * 16}deg)`;
+});
+
 // ---- Real recordings. Each cue is [seconds, what was said] or [seconds] for "it's done".
 const clip = $("#clip"), mac = $("#mac"), chips = $("#chips"), heard = $("#heard"), line = $("#line");
 const clips = [
