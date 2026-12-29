@@ -22,6 +22,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:58px;padding:0 32px;border-radius:99px;background:var(--btn);color:#fff;font-size:20px;font-weight:600;text-decoration:none;box-shadow:0 12px 28px -8px #1f82e88c,inset 0 1px 0 #ffffff73;transition:transform .35s var(--spring),filter .2s}
 .btn:hover{filter:brightness(1.07)}.btn:active{transform:scale(.96)!important}
 .btn.small{min-height:44px;padding:0 20px;font-size:16px;background:linear-gradient(#3a9bf6,#1776dc);box-shadow:inset 0 1px 0 #ffffff66}
+.btn.white{background:#fff;color:var(--ink);gap:10px;box-shadow:0 12px 28px -10px #0e3a6655}.st{width:24px;height:24px;fill:#3a9bf6;stroke:#3a9bf6;stroke-width:1.6;stroke-linejoin:round}
+.acts{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.stars{display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;padding-top:clamp(20px,3vw,40px)}.stars p{font-size:19px;color:var(--soft)}
+.bigstar{display:block;filter:drop-shadow(0 26px 34px #1f82e859);transition:transform .6s var(--spring)}.bigstar:hover{transform:rotate(72deg) scale(1.06)}.bigstar .st{display:block;width:clamp(150px,20vw,250px);height:auto}
 .btn.soft{background:var(--pale);color:var(--ink);box-shadow:none}
 
 /* Top bar */

@@ -12,6 +12,8 @@ This is an early version, so expect rough edges. It understands English only for
 
 <p align="center"><img src="docs/draw.gif" width="880" alt="Cloudy drawing a smiling cloud on a whiteboard after being asked to"></p>
 
+<p align="center">⭐ <b>If you like Cloudy, give it a star.</b> It helps other people find it.</p>
+
 ## See it work
 
 **Everyday commands run instantly, without an AI**
